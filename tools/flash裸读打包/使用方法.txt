@@ -1,0 +1,68 @@
+============================================================
+ mkflashimg 使用方法
+ —— 内部 Flash「裸读模式」(PHOTO_FLASH_MODE_RAW) 镜像打包器
+============================================================
+
+【这是干什么的】
+  把一个目录里的图片打包成一个带索引头的二进制镜像 (photo.bin)，
+  烧到内部 Flash 的 0x6cb000，设备固件用 tkl_flash_read() 直接读，
+  全程不经过任何文件系统（这是 LittleFS 之外的「裸读」备选方案）。
+
+  对应固件开关 (source/embedded/include/app_photo_viewer.h
+              或 source/embedded_lvgl/include/app_lvgl_viewer.h)：
+      #define PHOTO_SOURCE       PHOTO_SOURCE_FLASH
+      #define PHOTO_FLASH_MODE   PHOTO_FLASH_MODE_RAW
+
+
+【第 1 步：编译打包器（仅首次）】
+  cd /Users/wuchang/TuyaOpenIDE/projects/demo1/tools/mkflashimg
+  cc -O2 mkflashimg.c -o mkflashimg
+
+
+【第 2 步：把图片放进一个目录并打包】
+  用法：
+      ./mkflashimg <源目录> <输出文件> [区域大小]
+
+  参数：
+      <源目录>    存放图片的目录（只扫该目录本层，子目录不进、隐藏文件不进）
+      <输出文件>  输出镜像路径，一般用 photo.bin
+      [区域大小]  可选，默认 1048576 (1 MB)，即 0x6cb000 这块区的大小
+
+  示例：
+      ./mkflashimg \
+        /Users/wuchang/TuyaOpenIDE/projects/demo1/source/embedded/jpg_pack_build \
+        /Users/wuchang/TuyaOpenIDE/projects/demo1/photo.bin \
+        1048576
+
+  打包顺序：按文件名升序（设备就按这个顺序轮播）。
+
+
+【第 3 步：把 photo.bin 烧到 0x6cb000（单独烧，不覆盖固件）】
+  $OPEN_SDK_ROOT/tools/tyutool/tyutool_cli write -d t5 -p /dev/cu.URT0 \
+    -s 0x6cb000 -f photo.bin
+  （/dev/cu.URT0 按实际串口；烧录时按一下板子 RESET 进下载模式）
+
+
+【第 4 步：固件】
+  确认上面的 PHOTO_SOURCE / PHOTO_FLASH_MODE 两个宏已设成 FLASH + RAW，
+  重新 tos.py build 并烧录固件，上电即从内部 Flash 轮播。
+  换图片：只重复第 2、3 步重烧 photo.bin 即可，固件无需重烧。
+
+
+【镜像格式（小端，偏移相对 0x6cb000）】
+  header : magic(u32)=0x4F544850("PHTO")  version(u32)=1  count(u32)  reserved(u32)   // 16 字节
+  table  : count × { offset(u32), size(u32) }                                          // count×8 字节
+  data   : 各图片数据依次拼接
+
+
+【限制 / 注意】
+  1. 只收 *.jpg / *.jpeg —— 本打包器的 is_jpeg() 仅匹配这两种后缀，
+     PNG/GIF 不会被打进镜像。（设备 RAW 分支虽按文件头能认 PNG/GIF，
+      但要让它们进镜像，需自行扩展 mkflashimg.c 的 is_jpeg()。）
+  2. 最多 64 张图（源码 PHOTO_FLASH_MAX）。
+  3. 打包后总大小必须 < 区域大小（默认 1 MB），超了会报错并拒绝输出。
+  4. 只扫源目录本层，隐藏文件 (以 . 开头) 和子目录都跳过。
+
+【LittleFS 模式（推荐）请改用 ../mklfs】
+  如果想用文件系统而不是裸读，请用 tools/mklfs 下的打包器（生成 fs.bin，
+  PHOTO_FLASH_MODE_LFS），那条路更通用，详见项目 README 第 5.2 节。
