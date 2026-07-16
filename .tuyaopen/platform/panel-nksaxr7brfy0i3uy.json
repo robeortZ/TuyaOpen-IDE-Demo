@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 2,
+  "pid": "nksaxr7brfy0i3uy",
+  "fetchedAt": "2026-07-16T03:33:18.414Z",
+  "source": "tuya-devplat-cli",
+  "boundPanel": {
+    "data": {
+      "uiId": "000002fmj3",
+      "name": "Agent Rapid Creation",
+      "url": "smart/ui_design_pkg_icon/non-session-user/1765420844c4739d13ef2.png",
+      "uiType": 1,
+      "productId": "nksaxr7brfy0i3uy",
+      "miniappId": "tyhz4siteryamjnyvd"
+    }
+  },
+  "panelList": {
+    "data": {
+      "dataList": [
+        {
+          "uiId": "000002ra20",
+          "panelName": "AI Toys",
+          "panelIcon": "smart/product_ui/bay1735639589835M0sG/17738011557d118507f27.png",
+          "uiType": 1,
+          "panelType": 8,
+          "panelEnabled": 1,
+          "productId": "nksaxr7brfy0i3uy",
+          "productName": "",
+          "miniappId": "tynsm3gpi94i6lukuw"
+        },
+        {
+          "uiId": "000002fmj3",
+          "panelName": "Agent Rapid Creation",
+          "panelIcon": "smart/ui_design_pkg_icon/non-session-user/1765420844c4739d13ef2.png",
+          "uiType": 1,
+          "panelType": 8,
+          "panelEnabled": 1,
+          "productId": "nksaxr7brfy0i3uy",
+          "productName": "",
+          "miniappId": "tyhz4siteryamjnyvd"
+        }
+      ]
+    }
+  },
+  "productPanelList": {
+    "ok": true,
+    "data": [
+      {
+        "code": "PUBLIC",
+        "count": 2,
+        "name": "公版面板",
+        "order": 1
+      },
+      {
+        "code": "PRIVATE",
+        "count": 0,
+        "name": "自定义面板",
+        "order": 2
+      },
+      {
+        "code": "CUSTOM",
+        "count": 0,
+        "name": "定制面板",
+        "order": 3
+      },
+      {
+        "code": "STUDIO",
+        "count": 0,
+        "name": "studio面板",
+        "order": 4
+      }
+    ],
+    "meta": {
+      "region": "AY",
+      "gateway": "/micro-app/pmg",
+      "url": "/api/product/ui/menu/list",
+      "method": "POST",
+      "elapsed_ms": 414,
+      "dry_run": false,
+      "mutating": false,
+      "request_preview": {
+        "method": "POST",
+        "gateway": "/micro-app/pmg",
+        "url": "/api/product/ui/menu/list",
+        "body": {
+          "productId": "nksaxr7brfy0i3uy"
+        }
+      }
+    }
+  },
+  "panelDpList": {
+    "ok": true,
+    "data": [
+      {
+        "code": "battery_percentage",
+        "defaultValue": "",
+        "dpId": 2,
+        "name": "Battery",
+        "property": {
+          "max": 100,
+          "min": 0,
+          "scale": 0,
+          "step": 1,
+          "type": "value"
+        },
+        "subtype": "value"
+      },
+      {
+        "code": "volume_set",
+        "defaultValue": "",
+        "dpId": 3,
+        "name": "Volume",
+        "property": {
+          "max": 100,
+          "min": 0,
+          "scale": 0,
+          "step": 1,
+          "type": "value"
+        },
+        "subtype": "value"
+      },
+      {
+        "code": "charge_status",
+        "defaultValue": "",
+        "dpId": 4,
+        "name": "Charge Status",
+        "property": {
+          "range": [
+            "none",
+            "charging",
+            "charge_done"
+          ],
+          "type": "enum"
+        },
+        "subtype": "enum"
+      }
+    ],
+    "meta": {
+      "region": "AY",
+      "gateway": "/micro-app/exp",
+      "url": "/api/product/device/page/dp/list",
+      "method": "POST",
+      "elapsed_ms": 336,
+      "dry_run": false,
+      "mutating": false,
+      "request_preview": {
+        "method": "POST",
+        "gateway": "/micro-app/exp",
+        "url": "/api/product/device/page/dp/list",
+        "body": {
+          "productId": "nksaxr7brfy0i3uy"
+        }
+      }
+    }
+  },
+  "deviceId": ""
+}

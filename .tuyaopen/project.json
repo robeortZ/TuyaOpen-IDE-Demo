@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schemas.tuyaopen.dev/project.v1.json",
+  "schemaVersion": 1,
+  "name": "tuya-t5-pixel-tuya-t5-pixel-chat-picture",
+  "description": "可以通过对话生成图片显示到像素屏中",
+  "version": "0.1.0",
+  "type": "tuyaopen-app",
+  "framework": "base",
+  "createdAt": "2026-07-08T02:03:06.017Z",
+  "createdBy": {
+    "tool": "tuyaopen-ide",
+    "version": "0.1.1"
+  },
+  "updatedAt": "2026-07-08T02:03:06.017Z",
+  "license": "Apache-2.0",
+  "tags": [],
+  "ai": {
+    "intent": "可以通过对话生成图片显示到像素屏中，支持AI语音对话和AI生图",
+    "expectedDps": [],
+    "agents": [
+      "cursor",
+      "claude-code"
+    ],
+    "skills": [],
+    "notes": "Canonical project descriptor consumed by AI coding agents. Update `version`, `tags`, and `ai.skills` as the project evolves. Do not delete `schemaVersion` — the IDE uses it to migrate."
+  }
+}

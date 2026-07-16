@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "peripherals": [
+    { "id": "led-pixel" },
+    { "id": "button-ok" },
+    { "id": "button-a" },
+    { "id": "button-b" },
+    { "id": "audio" },
+    { "id": "led" },
+    { "id": "imu", "note": "BMI220 (chip_id 0x26) via board_bmi220_api" }
+  ]
+}
