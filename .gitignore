@@ -4,3 +4,8 @@
 *~
 # TuyaOpen IDE — machine-local devplat bridge (auto-generated)
 .tuyaopen/ide/
+# Local secrets (never commit)
+**/tuya_config_secrets.h
+# Build artifacts
+source/embedded/dist/
+source/embedded/.build/
