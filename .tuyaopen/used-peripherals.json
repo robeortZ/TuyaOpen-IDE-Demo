@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-13T10:40:39.949Z",
+  "source": "vibe",
+  "peripherals": [
+    "buzzer",
+    "dht11",
+    "ds18b20",
+    "encoder",
+    "ext_btn",
+    "joystick",
+    "ldr",
+    "led",
+    "onchip:adc0",
+    "onchip:gpio18",
+    "onchip:gpio19",
+    "onchip:gpio20",
+    "onchip:gpio3",
+    "onchip:gpio4",
+    "onchip:gpio5",
+    "onchip:gpio6",
+    "onchip:gpio7",
+    "onchip:pwm6",
+    "onchip:timer0"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-13T10:24:00Z",
+  "source": "vibe",
+  "peripherals": [
+    {
+      "id": "ext_btn",
+      "devName": "External Button",
+      "category": "button",
+      "interface": "GPIO",
+      "model": null,
+      "pins": [{ "role": "btn", "gpio": 18 }],
+      "note": "Active low (press to GND). Signal→P18.",
+      "source": "vibe"
+    }
+  ]
+}
