@@ -1,0 +1,152 @@
+{
+  "$schema": "https://schemas.tuyaopen.dev/architecture.v1.json",
+  "schemaVersion": 1,
+  "surfaces": {
+    "embedded": {
+      "enabled": true,
+      "path": "source/embedded",
+      "scaffolded": true,
+      "platform": "t5ai",
+      "framework": "base",
+      "board": "tuya-t5ai-board",
+      "chip": "T5AI",
+      "entrypoint": {
+        "file": "source/embedded/src/tuya_app_main.c",
+        "symbol": "tuya_app_main"
+      },
+      "rtos": {
+        "kind": "tuya-tal",
+        "tasks": [
+          {
+            "name": "tuya_app_main",
+            "stackDepth": "1024 * 8",
+            "priority": "THREAD_PRIO_1"
+          }
+        ]
+      },
+      "memory": {
+        "stack": "1024*8",
+        "heap": null
+      },
+      "peripherals": [
+        {
+          "id": "display-rgb-main",
+          "type": "display",
+          "name": "3.5-inch LCD",
+          "interface": "RGB",
+          "status": "active"
+        },
+        {
+          "id": "touchpad",
+          "type": "touchpad",
+          "name": "GT1151",
+          "interface": "I2C",
+          "status": "active"
+        },
+        {
+          "id": "led",
+          "type": "led",
+          "name": "Indicator LED",
+          "note": "on while continuity is closed"
+        },
+        {
+          "id": "audio",
+          "type": "audio",
+          "name": "Onboard speaker",
+          "note": "continuity beep playback"
+        },
+        {
+          "id": "onchip:adc0",
+          "type": "adc",
+          "pin": 22,
+          "channel": 5,
+          "note": "voltage on P22 (ADC5); P8 is TF card detect"
+        },
+        {
+          "id": "onchip:gpio",
+          "type": "gpio",
+          "pins": [6, 7],
+          "note": "bidirectional continuity on P6/P7; P2/P3 are TF CLK/CMD"
+        },
+        {
+          "id": "onchip:pwm6",
+          "type": "pwm",
+          "pin": 8,
+          "channel": 6,
+          "note": "servo 50Hz on P8"
+        }
+      ],
+      "hardware": {
+        "peripherals": [
+          "display-rgb-main",
+          "touchpad",
+          "led",
+          "audio",
+          "onchip:adc0",
+          "onchip:gpio",
+          "onchip:pwm6"
+        ],
+        "interfaces": ["RGB", "I2C", "ADC", "GPIO", "PWM", "AUDIO"]
+      }
+    },
+    "miniapp": {
+      "enabled": true,
+      "path": "source/miniapp",
+      "scaffolded": false,
+      "panelKind": null,
+      "entrypoint": null
+    }
+  },
+  "modules": [
+    {
+      "id": "app",
+      "name": "Embedded application",
+      "kind": "executable",
+      "language": "C",
+      "sources": [
+        "source/embedded/src/"
+      ],
+      "surface": "embedded"
+    },
+    {
+      "id": "app-ui",
+      "name": "LVGL UI",
+      "kind": "component",
+      "language": "C",
+      "sources": [
+        "source/embedded/src/app_ui.c",
+        "source/embedded/src/app_ui_font_18.c"
+      ],
+      "surface": "embedded"
+    },
+    {
+      "id": "app-tools",
+      "name": "Voltage / continuity / servo tools",
+      "kind": "component",
+      "language": "C",
+      "sources": [
+        "source/embedded/src/app_tools.c"
+      ],
+      "surface": "embedded"
+    },
+    {
+      "id": "panel",
+      "name": "Mini-app panel",
+      "kind": "component",
+      "language": "TypeScript",
+      "sources": [
+        "source/miniapp/"
+      ],
+      "surface": "miniapp"
+    }
+  ],
+  "components": [],
+  "dependencies": [
+    {
+      "id": "tuyaopen-core",
+      "version": "main",
+      "kind": "core",
+      "surface": "embedded"
+    }
+  ]
+}

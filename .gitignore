@@ -1,0 +1,9 @@
+# OS / editor
+.DS_Store
+*.swp
+*~
+# TuyaOpen IDE — machine-local devplat bridge (auto-generated)
+.tuyaopen/ide/
+source/embedded/.build/
+source/embedded/dist/
+.tuyaopen/ide/bin/

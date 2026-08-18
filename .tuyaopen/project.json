@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schemas.tuyaopen.dev/project.v1.json",
+  "schemaVersion": 1,
+  "name": "NiceMCU-T5-DEV-Example",
+  "description": "T5万用表",
+  "version": "0.1.0",
+  "type": "tuyaopen-app",
+  "framework": "base",
+  "createdAt": "2026-08-14T03:16:44.958Z",
+  "createdBy": {
+    "tool": "tuyaopen-ide",
+    "version": "0.1.5"
+  },
+  "updatedAt": "2026-08-14T03:16:44.958Z",
+  "license": "Apache-2.0",
+  "tags": [],
+  "ai": {
+    "agents": [
+      "cursor",
+      "claude-code"
+    ],
+    "skills": [],
+    "notes": "Canonical project descriptor consumed by AI coding agents. Update `version`, `tags`, and `ai.skills` as the project evolves. Do not delete `schemaVersion` — the IDE uses it to migrate.",
+    "intent": "T5 万用表：联网、测电压、通断蜂鸣档、舵机测试。暂不做 AI 对话与首页滑动换壁纸。先做 UI 原型。",
+    "expectedDps": [],
+    "productCategory": "qt"
+  }
+}

@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>T5 万用表 · UI 原型</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --ink: #1b2430;
+      --muted: #6e7b8c;
+      --line: #e4e8ee;
+      --accent: #1f6feb;
+      --accent-press: #1a5fd0;
+      --teal: #0f9d8a;
+      --amber: #d97706;
+      --cont-off: #94a3b8;
+      --pill-off: #fff4e0;
+      --pill-on: #e6f7f2;
+      --seg: #e8edf3;
+      --page: #eef1f6;
+      --lcd-w: 480px;
+      --lcd-h: 320px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      font-family: "SF Pro Display", "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #dbe7ff 0%, transparent 50%),
+        radial-gradient(900px 500px at 100% 0%, #dff5ef 0%, transparent 46%),
+        var(--page);
+      color: var(--ink);
+      padding: 32px 24px 48px;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    header.page {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    header.page h1 {
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    header.page p {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .toolbar button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .toolbar button.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .stage {
+      display: flex;
+      gap: 36px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .device-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .bezel {
+      background: #1b2430;
+      border-radius: 26px;
+      padding: 16px 14px 20px;
+      box-shadow:
+        0 20px 50px rgba(27, 36, 48, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .lcd {
+      width: var(--lcd-w);
+      height: var(--lcd-h);
+      overflow: hidden;
+      border-radius: 6px;
+      background: var(--bg);
+      position: relative;
+      transform-origin: top center;
+    }
+
+    .bezel.scale-150 .lcd { transform: scale(1.5); }
+    .bezel.scale-150 {
+      width: calc(var(--lcd-w) * 1.5 + 28px);
+      height: calc(var(--lcd-h) * 1.5 + 36px);
+    }
+    .bezel.scale-200 .lcd { transform: scale(2); }
+    .bezel.scale-200 {
+      width: calc(var(--lcd-w) * 2 + 28px);
+      height: calc(var(--lcd-h) * 2 + 36px);
+    }
+
+    .caption {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+    }
+
+    .screen.hidden { display: none; }
+
+    .home-brand {
+      position: absolute;
+      left: 24px;
+      top: 18px;
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    .pill {
+      position: absolute;
+      right: 20px;
+      top: 16px;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      font-size: 13px;
+      background: var(--pill-off);
+      color: var(--amber);
+    }
+
+    .pill.online {
+      background: var(--pill-on);
+      color: var(--teal);
+    }
+
+    .clock {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 78px;
+      text-align: center;
+    }
+
+    .clock .hm {
+      font-size: 56px;
+      font-weight: 560;
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+
+    .clock .sec {
+      font-size: 22px;
+      color: var(--muted);
+      margin-left: 6px;
+      vertical-align: 6px;
+    }
+
+    .date {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 148px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .cta {
+      position: absolute;
+      left: 130px;
+      top: 210px;
+      width: 220px;
+      height: 52px;
+      border: 0;
+      border-radius: 26px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .cta:active { background: var(--accent-press); }
+
+    .hint {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .back {
+      position: absolute;
+      left: 16px;
+      top: 10px;
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    .tb-title {
+      position: absolute;
+      left: 72px;
+      top: 20px;
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    .seg {
+      position: absolute;
+      left: 20px;
+      top: 58px;
+      width: 440px;
+      height: 44px;
+      background: var(--seg);
+      border-radius: 20px;
+      padding: 4px;
+      display: flex;
+      gap: 4px;
+    }
+
+    .seg button {
+      flex: 1;
+      border: 0;
+      border-radius: 16px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .seg button.active {
+      background: var(--card);
+      color: var(--accent);
+      box-shadow: 0 4px 10px rgba(27, 36, 48, 0.12);
+    }
+
+    .card {
+      position: absolute;
+      left: 20px;
+      top: 112px;
+      width: 440px;
+      height: 196px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 4px 16px rgba(27, 36, 48, 0.08);
+    }
+
+    .page { position: absolute; inset: 0; }
+    .page.hidden { display: none; }
+
+    .kicker {
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .badge {
+      position: absolute;
+      right: 14px;
+      top: 12px;
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 12px;
+      background: #eef3ff;
+      color: var(--accent);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+    }
+
+    .volt {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 46px;
+      text-align: center;
+    }
+
+    .volt .num {
+      font-size: 52px;
+      font-weight: 560;
+      letter-spacing: -1px;
+    }
+
+    .volt .unit {
+      font-size: 22px;
+      color: var(--amber);
+      margin-left: 4px;
+    }
+
+    .bar {
+      position: absolute;
+      left: 40px;
+      top: 118px;
+      width: 360px;
+      height: 10px;
+      background: var(--seg);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 50%;
+      background: var(--amber);
+    }
+
+    .foot {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .dot {
+      position: absolute;
+      left: 32px;
+      top: 56px;
+      width: 84px;
+      height: 84px;
+      border: 0;
+      border-radius: 50px;
+      background: var(--cont-off);
+      color: #fff;
+      font-size: 26px;
+      cursor: pointer;
+    }
+
+    .dot.on { background: var(--teal); }
+
+    .cont-copy {
+      position: absolute;
+      left: 136px;
+      top: 72px;
+    }
+
+    .cont-copy strong {
+      display: block;
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+
+    .cont-copy span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .servo-deg {
+      position: absolute;
+      right: 20px;
+      top: 8px;
+      font-size: 28px;
+      font-weight: 560;
+    }
+
+    .slider {
+      position: absolute;
+      left: 40px;
+      top: 56px;
+      width: 360px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .row {
+      position: absolute;
+      left: 20px;
+      top: 86px;
+      width: 400px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+
+    .switch {
+      width: 46px;
+      height: 26px;
+      border-radius: 13px;
+      background: var(--seg);
+      border: 0;
+      position: relative;
+      cursor: pointer;
+    }
+
+    .switch i {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fff;
+      transition: left .18s ease;
+    }
+
+    .switch.on { background: var(--accent); }
+    .switch.on i { left: 23px; }
+
+    .chips {
+      position: absolute;
+      left: 20px;
+      bottom: 14px;
+      display: flex;
+      gap: 12px;
+    }
+
+    .chips button {
+      width: 84px;
+      height: 32px;
+      border: 0;
+      border-radius: 18px;
+      background: var(--seg);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .chips button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .notes {
+      flex: 1;
+      min-width: 280px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px 22px;
+    }
+
+    .notes h2 {
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
+    .notes li {
+      margin: 8px 0 8px 18px;
+      color: #3d4a5c;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .notes .tag {
+      display: inline-block;
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #eef3ff;
+      color: var(--accent);
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="page">
+      <div>
+        <h1>T5 万用表 · UI 原型</h1>
+        <p>界面是横屏 480×320。T5 实机屏幕会再旋转 90°，看起来才是这个横屏效果。</p>
+      </div>
+      <div class="toolbar">
+        <button data-zoom="1" class="active">1×</button>
+        <button data-zoom="1.5">1.5×</button>
+        <button data-zoom="2">2×</button>
+      </div>
+    </header>
+
+    <div class="stage">
+      <div class="device-col">
+        <div class="bezel" id="bezel">
+          <div class="lcd" id="lcd">
+            <section class="screen" id="home">
+              <div class="home-brand">T5 万用表</div>
+              <div class="pill" id="netPill">未联网</div>
+              <div class="clock">
+                <span class="hm" id="hm">08:30</span><span class="sec" id="sec">00</span>
+              </div>
+              <div class="date">8月14日  周五</div>
+              <button class="cta" id="openTb">工具箱</button>
+              <div class="hint">连续 3 次复位可清配网</div>
+            </section>
+
+            <section class="screen hidden" id="toolbox">
+              <button class="back" id="backHome">←</button>
+              <div class="tb-title">工具箱</div>
+              <div class="seg" id="seg">
+                <button class="active" data-tab="volt">电压</button>
+                <button data-tab="cont">通断</button>
+                <button data-tab="servo">舵机</button>
+              </div>
+              <div class="card">
+                <div class="page" id="volt">
+                  <div class="kicker">直流电压</div>
+                  <div class="badge">演示数据</div>
+                  <div class="volt"><span class="num" id="voltNum">1.650</span><span class="unit">V</span></div>
+                  <div class="bar"><i id="voltBar"></i></div>
+                  <div class="foot">量程 0 ~ 3.3 V　·　P8 ↔ GND</div>
+                </div>
+                <div class="page hidden" id="cont">
+                  <div class="kicker">蜂鸣档</div>
+                  <button class="dot" id="contDot">断</button>
+                  <div class="cont-copy">
+                    <strong id="contTitle">回路开路</strong>
+                    <span>点按圆点可模拟通 / 断</span>
+                  </div>
+                  <div class="foot">P2 激励 · P3 采样　双向检测</div>
+                </div>
+                <div class="page hidden" id="servo">
+                  <div class="kicker">舵机测试</div>
+                  <div class="servo-deg" id="servoDeg">90°</div>
+                  <div class="slider">
+                    <input id="servoRange" type="range" min="0" max="180" value="90" />
+                  </div>
+                  <div class="row">
+                    <span>循环扫角</span>
+                    <button class="switch" id="sweep"><i></i></button>
+                  </div>
+                  <div class="chips" id="chips">
+                    <button data-ms="500">0.5s</button>
+                    <button data-ms="1000" class="active">1s</button>
+                    <button data-ms="2000">2s</button>
+                    <button data-ms="3000">3s</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+        <div class="caption">界面 480 × 320 横屏 · T5 屏幕旋转 90°</div>
+      </div>
+
+      <aside class="notes">
+        <h2>本轮范围</h2>
+        <ul>
+          <li><span class="tag">做</span>首页时钟、联网状态、工具箱入口</li>
+          <li><span class="tag">做</span>电压 / 通断蜂鸣档 / 舵机测试</li>
+          <li><span class="tag">不做</span>AI 对话页</li>
+          <li><span class="tag">不做</span>首页滑动切换壁纸</li>
+        </ul>
+        <h2 style="margin-top:18px">交互说明</h2>
+        <ul>
+          <li>点「工具箱」进入三档工具，左上角返回首页</li>
+          <li>电压页读数会轻微波动，仅作演示</li>
+          <li>通断页点绿色/灰色圆点切换通断</li>
+          <li>舵机页可拖滑条；打开循环扫角后按所选周期来回扫</li>
+        </ul>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const home = $("home");
+    const toolbox = $("toolbox");
+    const pages = { volt: $("volt"), cont: $("cont"), servo: $("servo") };
+
+    $("openTb").onclick = () => {
+      home.classList.add("hidden");
+      toolbox.classList.remove("hidden");
+    };
+    $("backHome").onclick = () => {
+      toolbox.classList.add("hidden");
+      home.classList.remove("hidden");
+    };
+
+    document.querySelectorAll("#seg button").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll("#seg button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        Object.values(pages).forEach((p) => p.classList.add("hidden"));
+        pages[btn.dataset.tab].classList.remove("hidden");
+      };
+    });
+
+    let closed = false;
+    $("contDot").onclick = () => {
+      closed = !closed;
+      $("contDot").classList.toggle("on", closed);
+      $("contDot").textContent = closed ? "通" : "断";
+      $("contTitle").textContent = closed ? "回路导通" : "回路开路";
+    };
+
+    const servoRange = $("servoRange");
+    const servoDeg = $("servoDeg");
+    let sweepOn = false;
+    let period = 1000;
+    let dir = 1;
+
+    servoRange.oninput = () => {
+      servoDeg.textContent = servoRange.value + "°";
+    };
+
+    $("sweep").onclick = () => {
+      sweepOn = !sweepOn;
+      $("sweep").classList.toggle("on", sweepOn);
+    };
+
+    document.querySelectorAll("#chips button").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll("#chips button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        period = Number(btn.dataset.ms);
+      };
+    });
+
+    let sec = 8 * 3600 + 30 * 60;
+    let phase = 0;
+    setInterval(() => {
+      sec += 1;
+      const hh = String(Math.floor(sec / 3600) % 24).padStart(2, "0");
+      const mm = String(Math.floor(sec / 60) % 60).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      $("hm").textContent = hh + ":" + mm;
+      $("sec").textContent = ss;
+    }, 1000);
+
+    setInterval(() => {
+      phase += 1;
+      const mv = 1650 + ((phase % 40) * 20 - 400);
+      $("voltNum").textContent = (mv / 1000).toFixed(3);
+      $("voltBar").style.width = (mv / 3300 * 100).toFixed(1) + "%";
+      if (sweepOn) {
+        let v = Number(servoRange.value) + dir * 5;
+        if (v >= 180) { v = 180; dir = -1; }
+        if (v <= 0) { v = 0; dir = 1; }
+        servoRange.value = String(v);
+        servoDeg.textContent = v + "°";
+      }
+    }, 80);
+
+    document.querySelectorAll(".toolbar button").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".toolbar button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const z = btn.dataset.zoom;
+        $("bezel").className = "bezel" + (z === "1" ? "" : " scale-" + (z === "1.5" ? "150" : "200"));
+      };
+    });
+  </script>
+</body>
+</html>

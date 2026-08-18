@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-08-14T08:21:00Z",
+  "source": "vibe",
+  "peripherals": [
+    "display-rgb-main",
+    "touchpad",
+    "led",
+    "audio",
+    {
+      "id": "onchip:adc0",
+      "pins": [{ "role": "vin", "gpio": 22, "channel": 5 }]
+    },
+    {
+      "id": "onchip:gpio",
+      "pins": [
+        { "role": "continuity_drive", "gpio": 6 },
+        { "role": "continuity_sense", "gpio": 7 }
+      ]
+    },
+    {
+      "id": "onchip:pwm6",
+      "pins": [{ "role": "servo", "gpio": 8 }]
+    }
+  ]
+}
