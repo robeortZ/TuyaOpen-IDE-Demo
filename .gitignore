@@ -1,0 +1,6 @@
+.build/
+dist/
+sim/dist/
+*.bin
+.DS_Store
+include/tuya_config_secrets.h

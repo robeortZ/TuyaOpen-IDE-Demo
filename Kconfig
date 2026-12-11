@@ -1,0 +1,94 @@
+menu "configure app (your_chat_bot) "
+
+config APP_CONFIG
+    bool
+    default y
+    select ENABLE_AI_COMPONENTS
+
+config TUYA_PRODUCT_ID
+    string "product ID of project"
+    default "p320pepzvmm1ghse"
+
+rsource "src/display2/Kconfig"
+
+config KI_BOARD_UI
+    bool "ki-board hardware UI (320x240 ST7789 + 6 keys + EC11)"
+    default n
+    depends on ENABLE_LIBLVGL
+    select ENABLE_DISPLAY
+    select ENABLE_SPI
+    select ENABLE_GPIO
+    help
+      Registers the ki-board ST7789 panel as the TuyaOpen display and builds
+      the LVGL UI: splash, home with the 千问办公 task rail and the animated
+      dog, task detail, dock, settings, chat and snake.
+
+if KI_BOARD_UI
+
+config KI_FORCE_NETCFG_ON_BOOT
+    bool "enter Tuya pairing mode on every power-up"
+    default y
+    help
+      Use the SDK reset path (tuya_iot_reset(), exactly like reset_netcfg.c in
+      your_chat_bot) after tuya_iot_start() so the board always starts BLE +
+      SoftAP provisioning. Disable this for normal production behaviour, where
+      an activated device keeps its activation across reboots; use Settings >
+      reset device (or three power cycles in 5s) to re-provision in that case.
+
+config KI_QIANWEN_BFF_URL
+    string "千问办公 BFF base URL (device API, e.g. http://192.168.1.20:3000)"
+    default ""
+    help
+      Base URL of the BFF that holds the user's 千问办公 OAuth token. The device
+      calls {URL}/api/device/sessions with its Tuya device id; see
+      docs/qianwen-bff-device-api.md. Empty means the task rail shows
+      "未配置千问办公" and no network request is made.
+
+config KI_QIANWEN_POLL_S
+    int "session list poll interval (seconds)"
+    default 10
+    range 3 300
+
+config KI_QIANWEN_INSECURE_TLS
+    bool "skip TLS verification for the BFF (development only)"
+    default n
+    help
+      Accept any certificate when the BFF URL is https. Only for a dev server
+      with a self-signed certificate; never enable it for a public endpoint.
+
+endif # KI_BOARD_UI
+
+config ENABLE_BATTERY
+    bool "enable the battery module"
+    default n
+
+menuconfig ENABLE_APP_LOWPOWER
+    bool "enable idle low-power (AP keep-alive / deep sleep, key-mode only)"
+    default n
+    select ENABLE_TUYA_PM
+    help
+      In HOLD / push-to-talk (按键) mode, let the device idle into low power after
+      APP_LOWPOWER_IDLE_TIME_S seconds with no conversation. The other chat modes keep
+      the mic on and stay at full power. Pulls in the tuya_pm power manager.
+
+if ENABLE_APP_LOWPOWER
+    choice
+        prompt "idle low-power mode"
+        default APP_LOWPOWER_AP_KEEPALIVE
+        help
+        What the device descends into when idle in key-mode.
+
+    config APP_LOWPOWER_AP_KEEPALIVE
+        bool "AP keep-alive (DTIM, stays online, uA)"
+
+    config APP_LOWPOWER_DEEP_SLEEP
+        bool "deep sleep (offline, wake by key)"
+
+    endchoice
+
+    config APP_LOWPOWER_IDLE_TIME_S
+        int "idle seconds before entering low-power"
+        default 30
+endif # ENABLE_APP_LOWPOWER
+
+endmenu

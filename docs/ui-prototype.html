@@ -1,0 +1,1517 @@
+<title>Ki-board 小狗原型</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F2EEE7;
+    --bg-2:#E9E2D7;
+    --surface:#FFFFFF;
+    --ink:#171420;
+    --ink-2:#5D5668;
+    --ink-3:#8B8395;
+    --line:#DCD4C7;
+    --accent:#7A3BFF;
+    --accent-deep:#5E22D6;
+    --accent-soft:#ECE2FF;
+    --shadow:rgba(35,20,70,.16);
+    --font-display:"Bricolage Grotesque","Songti SC",Georgia,serif;
+    --font-body:"IBM Plex Sans","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --font-mono:"IBM Plex Mono","SF Mono",Menlo,monospace;
+    --s:2;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#121017;
+      --bg-2:#1B1821;
+      --surface:#1E1A26;
+      --ink:#F0ECF7;
+      --ink-2:#A9A2B7;
+      --ink-3:#7C748C;
+      --line:#2E2937;
+      --accent:#A97BFF;
+      --accent-deep:#8A48FF;
+      --accent-soft:#2A2040;
+      --shadow:rgba(0,0,0,.45);
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#121017;
+    --bg-2:#1B1821;
+    --surface:#1E1A26;
+    --ink:#F0ECF7;
+    --ink-2:#A9A2B7;
+    --ink-3:#7C748C;
+    --line:#2E2937;
+    --accent:#A97BFF;
+    --accent-deep:#8A48FF;
+    --accent-soft:#2A2040;
+    --shadow:rgba(0,0,0,.45);
+    color-scheme:dark;
+  }
+
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    padding-block:34px 60px;
+    padding-left:max(16px,env(safe-area-inset-left,0px));
+    padding-right:max(16px,env(safe-area-inset-right,0px));
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1160px;margin:0 auto}
+
+  /* ---------- masthead ---------- */
+  .mast{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end;justify-content:space-between;padding-bottom:20px;border-bottom:1px solid var(--line)}
+  .eyebrow{display:flex;align-items:center;gap:10px;font:500 11px/1 var(--font-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+  .eyebrow::before{content:"";width:20px;height:2px;background:currentColor}
+  h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,5vw,54px);line-height:1;letter-spacing:-.025em;margin:12px 0 0;text-wrap:balance}
+  h1 .ver{font-family:var(--font-mono);font-size:12px;font-weight:500;letter-spacing:.02em;color:var(--ink-3);border:1px solid var(--line);border-radius:99px;padding:4px 9px;vertical-align:middle;margin-left:10px;white-space:nowrap}
+  .lede{margin:12px 0 0;color:var(--ink-2);font-size:15px;line-height:1.6;max-width:56ch}
+  .mast-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:7px;font:500 13px var(--font-body);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 14px;cursor:pointer;transition:transform .12s,border-color .12s}
+  .btn:hover{transform:translateY(-1px);border-color:var(--accent)}
+  .btn svg{width:14px;height:14px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 356px;gap:48px;margin-top:32px;align-items:start}
+  @media (max-width:980px){ .layout{grid-template-columns:minmax(0,1fr);gap:34px} }
+
+  .stage{display:flex;flex-direction:column;align-items:center;gap:18px;min-width:0}
+
+  /* ---------- device ---------- */
+  .device-fit{width:calc(338px * var(--s));height:calc(258px * var(--s));flex:0 0 auto}
+  .device{width:338px;height:258px;transform:scale(var(--s));transform-origin:top left}
+  .bezel{
+    width:100%;height:100%;padding:9px;border-radius:18px;
+    background:linear-gradient(160deg,#221C2E,#100D16 70%);
+    border:1px solid #3E3554;
+    box-shadow:0 34px 60px -34px var(--shadow),0 0 0 1px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .screen{
+    position:relative;width:320px;height:240px;overflow:hidden;border-radius:7px;
+    background:#0B0A10;color:#fff;font-family:var(--font-body);font-size:8px;line-height:1.25;
+    user-select:none;-webkit-user-select:none;
+    --sp:#8A48FF;
+    --sbg:#0B0A10;
+    --g:#3EDC81;
+    --y:#FFD54A;
+    --r:#FF5A5A;
+  }
+  .device-meta{font:500 11px var(--font-mono);color:var(--ink-3);letter-spacing:.08em;text-align:center}
+  .device-meta b{color:var(--ink-2);font-weight:500}
+
+  /* ---------- status bar (aligned with ak_statuslcd.c) ---------- */
+  .statusbar{position:absolute;left:0;right:0;top:0;height:22px;background:var(--sp);z-index:30;display:flex;align-items:center;padding:0 8px}
+  .sb-title{font-size:8px;font-weight:600;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+  .sb-icons{position:absolute;right:0;top:0;height:22px;width:116px}
+  .ic{position:absolute;top:3px;width:16px;height:16px;color:#fff;transition:color .2s,opacity .2s}
+  .ic.off{opacity:.3}
+  .ic-wifi{right:90px}
+  .ic-usb{right:70px}
+  .ic-ble{right:50px}
+  .bat{position:absolute;right:3px;top:4px;width:31px;height:14px}
+  .bat-body{position:absolute;left:0;top:0;width:30px;height:14px;border:1px solid #fff;border-radius:2px;padding:2px;overflow:hidden}
+  .bat-fill{height:100%;width:86%;border-radius:1px;background:var(--g);transition:width .3s,background .3s}
+  .bat-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 5px var(--font-mono);letter-spacing:-.02em;color:#0B0A10;text-shadow:0 0 2px rgba(255,255,255,.55)}
+  .bat-nub{position:absolute;right:-3px;top:4px;width:2px;height:6px;background:#fff;border-radius:0 1px 1px 0}
+  .bolt{position:absolute;right:37px;top:3.5px;width:7px;height:11px;filter:drop-shadow(0 0 2px rgba(62,220,129,.55))}
+
+  /* ---------- views ---------- */
+  .view{position:absolute;left:0;right:0;top:22px;bottom:0;overflow:hidden}
+  .view[hidden]{display:none!important}
+  .view-hint{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:6px;color:rgba(255,255,255,.42);letter-spacing:.02em}
+
+  /* ---------- splash ---------- */
+  .splash{position:absolute;inset:0;z-index:80;background:var(--sp);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s ease}
+  .splash.hide{opacity:0;pointer-events:none}
+  .splash-frame{width:240px;height:65px;border:2px solid #fff;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:10px;animation:frameIn .55s cubic-bezier(.2,.9,.3,1) both}
+  .splash-frame svg{width:26px;height:26px}
+  .splash-word{font:700 26px/1 var(--font-display);letter-spacing:-.02em;color:#fff}
+  .splash-sub{font:500 6px var(--font-mono);letter-spacing:.34em;color:rgba(255,255,255,.8);margin-top:-2px}
+  .splash-bar{width:96px;height:2px;border-radius:2px;background:rgba(255,255,255,.28);overflow:hidden}
+  .splash-bar i{display:block;height:100%;width:0;background:#fff;animation:load 1.25s .15s ease-out forwards}
+  @keyframes frameIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+  @keyframes load{to{width:100%}}
+
+  /* ---------- home ---------- */
+  .v-home{background:radial-gradient(120% 92% at 50% 14%,#2C2056 0%,#181227 48%,#0B0912 100%)}
+  .stars{position:absolute;inset:0;pointer-events:none}
+  .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;opacity:.35;animation:tw 3.4s ease-in-out infinite}
+  @keyframes tw{0%,100%{opacity:.15}50%{opacity:.7}}
+  /* ----- home: qianwen task rail + dog stage ----- */
+  .task-rail{position:absolute;left:0;top:0;bottom:0;width:104px;z-index:8;display:flex;flex-direction:column;
+    background:linear-gradient(180deg,rgba(9,7,16,.78),rgba(9,7,16,.55));
+    border-right:1px solid rgba(255,255,255,.07)}
+  .tr-head{flex:0 0 auto;height:19px;display:flex;align-items:center;justify-content:space-between;padding:0 7px;border-bottom:1px solid rgba(255,255,255,.07)}
+  .tr-title{font:600 6px var(--font-body);letter-spacing:.06em;color:rgba(255,255,255,.6)}
+  .tr-badge{min-width:11px;height:9px;padding:0 3px;border-radius:99px;background:rgba(138,72,255,.4);color:#DCCBFF;font:600 5px/1 var(--font-mono);display:flex;align-items:center;justify-content:center}
+  .tr-foot{flex:0 0 auto;height:14px;display:flex;align-items:center;justify-content:center;font:400 4.5px var(--font-body);color:rgba(255,255,255,.28);border-top:1px solid rgba(255,255,255,.05);letter-spacing:.02em}
+  .tr-list{flex:1;min-height:0;overflow-y:auto;padding:3px 4px;display:flex;flex-direction:column;gap:2px;scrollbar-width:none}
+  .tr-list::-webkit-scrollbar{display:none}
+  .task{position:relative;padding:4px 5px;border-radius:6px;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s}
+  .task.sel{background:rgba(138,72,255,.2);border-color:rgba(138,72,255,.55)}
+  .tname{font:500 8px/1.3 var(--font-body);color:#EDE9F7;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+  .task.sel .tname{color:#fff}
+  .tmeta{display:flex;align-items:center;gap:3px;margin-top:2px;font:400 5px/1 var(--font-mono);color:rgba(255,255,255,.36)}
+  .tpill{display:inline-flex;align-items:center;gap:2px;padding:1.5px 4px;border-radius:99px;background:rgba(138,72,255,.24);color:#C9B2FF;font:500 5px/1 var(--font-body);letter-spacing:.02em}
+  .spin{display:block;width:4px;height:4px;border-radius:50%;border:1px solid rgba(201,178,255,.3);border-top-color:#C9B2FF;animation:spin360 .9s linear infinite}
+  @keyframes spin360{to{transform:rotate(360deg)}}
+  .tpill.done{background:rgba(62,220,129,.16);color:#8CF0B4}
+  .tdot{width:5px;height:5px;border-radius:50%;background:#3EDC81;margin-left:auto;box-shadow:0 0 5px rgba(62,220,129,.85);animation:dotIn .25s ease-out}
+  @keyframes dotIn{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+  .dog-stage{position:absolute;left:104px;right:0;top:0;bottom:0;overflow:hidden}
+  .dog-stage .stars{position:absolute;inset:0;pointer-events:none}
+  .dog-stage .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;opacity:.35;animation:tw 3.4s ease-in-out infinite}
+  @keyframes tw{0%,100%{opacity:.15}50%{opacity:.7}}
+  .home-glow{position:absolute;left:50%;top:62%;width:190px;height:140px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,rgba(242,166,90,.30),rgba(242,166,90,0) 72%);pointer-events:none}
+  .home-rug{position:absolute;left:50%;bottom:36px;width:142px;height:22px;transform:translateX(-50%);border-radius:50%;background:rgba(138,72,255,.16);border:1px solid rgba(138,72,255,.22)}
+  .home-ball{position:absolute;left:16px;bottom:44px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#FFD8A8,#F2A65A 55%,#D07830);box-shadow:0 3px 6px rgba(0,0,0,.45)}
+  .home-ball::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,transparent 46%,rgba(255,255,255,.55) 47%,transparent 52%)}
+  .dog-wrap{position:absolute;left:50%;top:26px;width:166px;height:151px;transform:translateX(-50%)}
+  .dog{width:100%;height:100%;overflow:visible}
+  .bubble{position:absolute;top:0;right:0;z-index:6;background:#fff;color:#241A33;font:600 9px/1 var(--font-body);padding:6px 9px;border-radius:10px;opacity:0;transform:translateY(4px) scale(.9);transition:opacity .16s,transform .16s;pointer-events:none;white-space:nowrap}
+  .bubble::after{content:"";position:absolute;left:15px;bottom:-4px;width:8px;height:8px;background:#fff;border-radius:1px;transform:rotate(45deg)}
+  .bubble.show{opacity:1;transform:none}
+  .heart{position:absolute;font-size:9px;line-height:1;color:#FF7BA9;animation:heartUp 1.3s ease-out forwards;pointer-events:none;z-index:4}
+  @keyframes heartUp{0%{opacity:0;transform:translateY(0) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translateY(-38px) scale(1.15)}}
+  .home-foot{position:absolute;left:4px;right:4px;bottom:5px;display:flex;justify-content:center;gap:4px;align-items:center;font-size:5.5px;color:rgba(255,255,255,.42);white-space:nowrap}
+  .home-foot b{color:rgba(255,255,255,.85);font-weight:600}
+
+  /* ----- task detail ----- */
+  .v-task{background:linear-gradient(180deg,#181129,#0B0912 80%)}
+  .td-card{position:absolute;left:9px;right:9px;top:7px;bottom:6px;display:flex;flex-direction:column;min-height:0}
+  .td-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .td-org{font:500 5px var(--font-mono);letter-spacing:.14em;color:rgba(255,255,255,.42);text-transform:uppercase}
+  .td-name{font:600 10px/1.3 var(--font-body);color:#fff;margin-top:4px;letter-spacing:.01em}
+  .td-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:3px;font:400 5px var(--font-mono);color:rgba(255,255,255,.42)}
+  .td-meta .done{display:inline-flex;align-items:center;gap:2px;color:#8CF0B4}
+  .td-meta .done::before{content:"";width:4px;height:4px;border-radius:50%;background:#3EDC81}
+  .td-body{flex:0 1 auto;max-height:calc(100% - 84px);overflow-y:auto;margin-top:7px;padding:6px 7px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font:400 8px/1.65 var(--font-body);color:rgba(255,255,255,.8);scrollbar-width:none}
+  .td-body::-webkit-scrollbar{display:none}
+  .td-body p{margin:0}
+  .td-body p + p{margin-top:4px}
+  .td-prog{height:2px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
+  .td-prog i{display:block;height:100%;background:linear-gradient(90deg,#8A48FF,#C2A6FF);border-radius:2px;transition:width .3s}
+  .td-rows{flex:0 0 auto;margin-top:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,.07)}
+  .td-rows div{display:flex;justify-content:space-between;gap:8px;padding:2.5px 1px;font:400 5px/1 var(--font-mono);color:rgba(255,255,255,.34)}
+  .td-rows b{font-weight:500;color:rgba(255,255,255,.62);letter-spacing:.02em}
+  .td-foot{flex:0 0 auto;margin-top:6px;text-align:center;padding-top:4px;font:400 5px var(--font-body);color:rgba(255,255,255,.36)}
+
+  /* ---------- dog animation ---------- */
+  .dog .dog-all,.dog .tail,.dog .head{transform-box:view-box}
+  .dog .dog-all{transform-origin:110px 196px;animation:breathe 3.8s ease-in-out infinite}
+  .dog .tail{transform-origin:74px 158px;animation:tailSway 3.6s ease-in-out infinite}
+  .dog .head{transform-origin:110px 122px}
+  .dog .eye{transform-box:fill-box;transform-origin:center;animation:blink 4.4s infinite}
+  .dog .tongue{opacity:0;transition:opacity .1s}
+  .dog .mouth-open{opacity:0;transition:opacity .1s}
+  .dog .mouth-closed{transition:opacity .1s}
+  #dog[data-act="tongue"] .tongue{opacity:1}
+  #dog[data-act="bark"] .mouth-open{opacity:1}
+  #dog[data-act="bark"] .mouth-closed{opacity:0}
+  #dog[data-act="wag"] .tail{animation:wagFast .14s ease-in-out 8 alternate}
+  #dog[data-act="bark"] .dog-all{animation:barkShake .52s ease-in-out}
+  #dog[data-act="bark"] .head{animation:barkBob .52s ease-in-out}
+  #dog[data-act="spin"] .dog-all{animation:spin .95s cubic-bezier(.4,0,.3,1)}
+  #dog[data-act="jump"] .dog-all{animation:jump .8s cubic-bezier(.3,0,.2,1)}
+  #dog[data-act="tilt"] .head{animation:tilt .95s ease-in-out}
+  #dog[data-act="tongue"] .head{animation:tongueBob .5s ease-in-out 3}
+  @keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+  @keyframes tailSway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(7deg)}}
+  @keyframes wagFast{from{transform:rotate(-20deg)}to{transform:rotate(18deg)}}
+  @keyframes blink{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}}
+  @keyframes barkShake{0%,100%{transform:translate(0,0)}18%{transform:translate(-3px,0) rotate(-1deg)}38%{transform:translate(3px,0) rotate(1deg)}58%{transform:translate(-2px,0)}78%{transform:translate(2px,0)}}
+  @keyframes barkBob{0%,100%{transform:translateY(0)}40%{transform:translateY(-3px)}}
+  @keyframes spin{0%{transform:rotate(0) scale(1)}28%{transform:rotate(110deg) scale(.9)}72%{transform:rotate(260deg) scale(.9)}100%{transform:rotate(360deg) scale(1)}}
+  @keyframes jump{0%{transform:translateY(0) scale(1,1)}22%{transform:translateY(3px) scale(1.05,.94)}52%{transform:translateY(-30px) scale(.97,1.05)}76%{transform:translateY(1px) scale(1.04,.95)}100%{transform:translateY(0) scale(1,1)}}
+  @keyframes tilt{0%,100%{transform:rotate(0)}30%,72%{transform:rotate(-13deg)}}
+  @keyframes tongueBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(1.5px) rotate(3deg)}}
+
+  /* ---------- dock ---------- */
+  .v-dock{background:linear-gradient(180deg,#1A142C,#0B0912 78%)}
+  .dock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:13px;padding:0 16px 14px}
+  .dock-card{width:78px;height:88px;border-radius:15px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.055);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;transition:transform .18s,border-color .18s,background .18s,box-shadow .18s}
+  .dock-card svg{width:30px;height:30px;color:#EDE9F7}
+  .dock-card span{font:500 8px var(--font-body);color:#EDE9F7;letter-spacing:.02em}
+  .dock-card.sel{border-color:var(--sp);background:rgba(138,72,255,.24);transform:translateY(-8px);box-shadow:0 14px 26px -10px rgba(138,72,255,.75)}
+  .dock-card.sel span{color:#fff}
+  @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .v-dock .dock-card{animation:cardIn .3s ease both}
+  .v-dock .dock-card:nth-child(2){animation-delay:.05s}
+  .v-dock .dock-card:nth-child(3){animation-delay:.1s}
+
+  /* ---------- settings ---------- */
+  .v-set{background:#0C0913}
+  .set-list{position:absolute;left:10px;right:10px;top:5px;display:flex;flex-direction:column;gap:2px}
+  .set-row{display:flex;align-items:center;justify-content:space-between;height:29px;padding:0 10px;border-radius:9px;border:1px solid transparent;transition:background .15s,border-color .15s}
+  .set-name{font:500 8px/1 var(--font-body);letter-spacing:.02em;color:rgba(255,255,255,.86)}
+  .set-val{display:flex;align-items:center;gap:6px;font:400 7px var(--font-mono);color:rgba(255,255,255,.5)}
+  .set-row.sel{background:rgba(138,72,255,.22);border-color:rgba(138,72,255,.6)}
+  .set-row.sel .set-val{color:#fff}
+  .set-bar{width:46px;height:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+  .set-bar i{display:block;height:100%;border-radius:2px;background:rgba(255,255,255,.75)}
+  .set-row.editing .set-bar i{background:var(--sp);box-shadow:0 0 6px rgba(138,72,255,.9)}
+  .set-row.editing{background:rgba(138,72,255,.32)}
+  .toast{position:absolute;left:50%;bottom:30px;transform:translate(-50%,8px);background:rgba(255,255,255,.94);color:#1A1523;font:500 7px var(--font-body);padding:6px 12px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:40;white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ---------- chat ---------- */
+  .v-chat{background:#13111B;display:flex;flex-direction:column}
+  .chat-head{flex:0 0 auto;height:27px;display:flex;align-items:center;gap:6px;padding:0 8px;background:#171426;border-bottom:1px solid rgba(255,255,255,.06)}
+  .chat-name{font:600 8px var(--font-body);color:#F2EFF9}
+  .chat-state{font:400 6px var(--font-body);color:rgba(255,255,255,.38);margin-left:auto}
+  .avatar{width:16px;height:16px;border-radius:4px;overflow:hidden;flex:0 0 auto;display:block}
+  .avatar svg{display:block;width:100%;height:100%}
+  .chat-list{flex:1;min-height:0;overflow-y:auto;padding:6px 8px 6px;display:flex;flex-direction:column;gap:6px;scrollbar-width:none}
+  .chat-list::-webkit-scrollbar{display:none}
+  .msg{display:flex;align-items:flex-start;gap:5px}
+  .msg.me{justify-content:flex-end}
+  .bub{max-width:168px;padding:6px 8px;border-radius:9px;border-top-left-radius:2px;background:#262233;color:#F0EDF7;font:400 8px/1.5 var(--font-body);word-break:break-word}
+  .msg.me .bub{background:#95EC69;color:#17240F;border-top-left-radius:9px;border-top-right-radius:2px}
+  .time{align-self:center;font:400 6px var(--font-mono);color:rgba(255,255,255,.26);margin:1px 0}
+  .typing{display:flex;align-items:center;gap:3px;margin-left:21px;padding:7px 9px;border-radius:9px;border-top-left-radius:2px;background:#262233;width:fit-content}
+  .typing i{width:3px;height:3px;border-radius:50%;background:#B9B2CC;animation:dot 1.1s infinite}
+  .typing i:nth-child(2){animation-delay:.16s}
+  .typing i:nth-child(3){animation-delay:.32s}
+  @keyframes dot{0%,60%,100%{opacity:.35;transform:translateY(0)}30%{opacity:1;transform:translateY(-1.5px)}}
+  .chat-foot{flex:0 0 auto;height:24px;display:flex;align-items:center;justify-content:center;gap:6px;font:400 7px var(--font-body);color:rgba(255,255,255,.5);background:#171426;border-top:1px solid rgba(255,255,255,.06)}
+  .chat-foot .pulse{width:6px;height:6px;border-radius:50%;background:#95EC69}
+  .chat-foot.on{color:#95EC69}
+  .chat-foot.on .pulse{animation:pulse 1s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(149,236,105,.6)}50%{box-shadow:0 0 0 3px rgba(149,236,105,0)}}
+
+  /* ---------- snake ---------- */
+  .v-snake{background:#0C0913}
+  .sn-top{position:absolute;left:16px;right:16px;top:3px;height:16px;display:flex;align-items:center;justify-content:space-between;font:400 7px var(--font-mono);color:rgba(255,255,255,.55)}
+  .sn-top b{color:#fff;font-weight:600}
+  #snake{position:absolute;left:16px;top:22px;width:288px;height:168px;border-radius:6px;display:block;box-shadow:0 0 0 1px rgba(138,72,255,.28),0 8px 22px rgba(0,0,0,.35)}
+  .sn-over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,6,14,.72);z-index:5}
+  .sn-over-card{background:#1C1730;border:1px solid rgba(138,72,255,.5);border-radius:12px;padding:12px 18px;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .sn-over-card strong{display:block;font:700 12px var(--font-display);color:#fff;letter-spacing:.02em}
+  .sn-over-card span{display:block;margin-top:5px;font:400 7px var(--font-body);color:rgba(255,255,255,.6)}
+  .sn-over-card em{display:block;margin-top:7px;font:500 6px var(--font-mono);color:var(--sp);font-style:normal;letter-spacing:.08em}
+
+  /* ---------- controls ---------- */
+  .controls{display:grid;grid-template-columns:repeat(6,58px) auto;gap:9px;justify-content:center;align-items:end;max-width:100%}
+  .keycap{
+    width:58px;height:50px;border-radius:11px;border:1px solid var(--line);
+    background:linear-gradient(180deg,var(--surface),var(--bg-2));
+    box-shadow:0 3px 0 var(--line);color:var(--ink);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font-family:var(--font-mono);cursor:pointer;touch-action:manipulation;
+    transition:transform .08s,box-shadow .08s,background .12s,border-color .12s;
+  }
+  .keycap b{font-size:12px;font-weight:600;line-height:1}
+  .keycap small{font:400 9px/1 var(--font-body);color:var(--ink-3);white-space:nowrap}
+  .keycap:hover{border-color:var(--accent)}
+  .keycap.pressed,.keycap:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line);background:var(--accent-soft);border-color:var(--accent)}
+  .keycap.pressed small{color:var(--accent)}
+  @media (max-width:600px){
+    .controls{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;width:100%;max-width:360px}
+    .keycap{width:100%;height:48px}
+    .keycap small{font-size:8px}
+    .knob-wrap{grid-column:1 / -1;justify-self:center;margin-left:0}
+  }
+  .knob-wrap{display:flex;flex-direction:column;align-items:center;gap:5px;margin-left:4px}
+  .knob{
+    position:relative;width:52px;height:52px;border-radius:50%;border:1px solid #574C6B;cursor:pointer;
+    background:radial-gradient(circle at 34% 28%,#4C4260,#251F31 72%);
+    box-shadow:0 4px 0 #16111E,0 9px 16px rgba(0,0,0,.22);
+    transition:transform .08s,box-shadow .08s;touch-action:none;
+  }
+  .knob:active,.knob.holding{transform:translateY(2px);box-shadow:0 2px 0 #16111E,0 4px 10px rgba(0,0,0,.25)}
+  .knob-mark{position:absolute;inset:0;border-radius:50%;transform:rotate(var(--rot,0deg));transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+  .knob-mark::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:13px;margin-left:-1.5px;border-radius:2px;background:linear-gradient(#C2A6FF,var(--accent))}
+  .knob-label{font:400 9px var(--font-mono);color:var(--ink-3);letter-spacing:.04em;white-space:nowrap}
+  .ctrl-hint{font:400 11px/1.6 var(--font-mono);color:var(--ink-3);text-align:center;max-width:520px}
+  .ctrl-hint kbd{font:500 10px var(--font-mono);color:var(--ink-2);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 4px;background:var(--surface)}
+
+  .jump-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:2px}
+  .jump-label{font:500 10px var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3)}
+  .jump{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+  .jump button{font:500 11px var(--font-mono);border:1px solid var(--line);background:transparent;color:var(--ink-2);border-radius:99px;padding:5px 11px;cursor:pointer;transition:.12s}
+  .jump button:hover{border-color:var(--accent);color:var(--accent)}
+  .jump button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  /* ---------- notes ---------- */
+  .notes{display:flex;flex-direction:column;gap:26px;min-width:0}
+  .note-block h2{display:flex;align-items:center;gap:10px;font:600 11px var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);margin:0 0 11px}
+  .note-block h2::after{content:"";flex:1;height:1px;background:var(--line)}
+  .note-block p{margin:0;font-size:13px;line-height:1.65;color:var(--ink-2)}
+  .note-block p + p{margin-top:8px}
+  .note-block strong{color:var(--ink);font-weight:600}
+  .kmap{width:100%;border-collapse:collapse;font-size:12px}
+  .kmap th{font:500 10px var(--font-mono);letter-spacing:.08em;text-align:left;color:var(--ink-3);padding:0 6px 7px;font-weight:500}
+  .kmap td{padding:6px;border-top:1px solid var(--line);color:var(--ink-2);vertical-align:top}
+  .kmap td.k{font:600 11px var(--font-mono);color:var(--accent);white-space:nowrap;width:44px}
+  .kmap td.dir{font-family:var(--font-mono);color:var(--ink-3);font-size:11px;white-space:nowrap}
+  .pages{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+  .pages li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;font-size:13px;line-height:1.5;color:var(--ink-2)}
+  .pages .n{font:500 10px var(--font-mono);color:var(--ink-3);padding-top:2px}
+  .pages b{color:var(--ink);font-weight:600}
+  .checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}
+  .checks li{position:relative;padding-left:18px;font-size:13px;line-height:1.55;color:var(--ink-2)}
+  .checks li::before{content:"";position:absolute;left:2px;top:7px;width:6px;height:6px;border-radius:2px;background:var(--accent-soft);border:1px solid var(--accent)}
+  .swatches{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .sw{display:flex;align-items:center;gap:6px;font:400 11px var(--font-mono);color:var(--ink-2)}
+  .sw i{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.12);display:block}
+  .state-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .mini{font:500 11px var(--font-body);border:1px solid var(--line);background:var(--surface);color:var(--ink-2);border-radius:8px;padding:6px 10px;cursor:pointer}
+  .mini:hover{border-color:var(--accent);color:var(--accent)}
+  .event{display:flex;align-items:center;gap:8px;margin-top:12px;padding:9px 11px;border-radius:9px;background:var(--bg-2);font:400 11px var(--font-mono);color:var(--ink-2);min-width:0}
+  .event i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 auto}
+  .event span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font:400 11px var(--font-mono);color:var(--ink-3);display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:space-between}
+
+  @media (prefers-reduced-motion: reduce){
+    .dog .dog-all,.dog .tail,.dog .eye,.stars i{animation:none!important}
+    .splash-frame,.v-dock .dock-card{animation:none!important}
+    .heart{display:none}
+  }
+</style>
+
+<div class="wrap">
+  <header class="mast">
+    <div>
+      <div class="eyebrow">Ki-board · QIANWEN</div>
+      <h1>桌面小狗<span class="ver">原型 v0.1</span></h1>
+      <p class="lede">320 × 240 屏幕、六键加 EC11 旋钮。顶部状态栏沿用 ki-board-on-tuya 的布局，开机动画保留；主页左侧是千问办公任务列表，右侧是一只会在屏幕上玩耍的小狗。</p>
+    </div>
+    <div class="mast-actions">
+      <button class="btn" id="replayBtn" type="button">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4"/><path d="M2.2 2.6v3h3"/></svg>
+        重播开机动画
+      </button>
+      <button class="btn primary" id="toChatBtn" type="button">去看聊天页</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- =============== device =============== -->
+    <section class="stage" aria-label="设备原型">
+      <div class="device-fit">
+        <div class="device">
+          <div class="bezel">
+            <div class="screen" id="screen">
+              <!-- splash -->
+              <div class="splash" id="splash">
+                <div class="splash-frame">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="6.5" fill="#fff"/><path d="M5.5 9.5 4.2 3.8l5 2.4zM18.5 9.5l1.3-5.7-5 2.4z" fill="#fff"/><circle cx="9.6" cy="12.4" r="1" fill="#8A48FF"/><circle cx="14.4" cy="12.4" r="1" fill="#8A48FF"/><path d="M10.6 15.2q1.4 1.2 2.8 0" stroke="#8A48FF" stroke-width="1" fill="none" stroke-linecap="round"/></svg>
+                  <span class="splash-word">Ki-board</span>
+                </div>
+                <div class="splash-sub">QUICK START</div>
+                <div class="splash-bar"><i></i></div>
+              </div>
+
+              <!-- status bar -->
+              <div class="statusbar">
+                <div class="sb-title" id="sbTitle">主页</div>
+                <div class="sb-icons">
+                  <svg class="ic ic-wifi" id="icWifi" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                    <path d="M2.2 6.1a8.3 8.3 0 0 1 11.6 0"/><path d="M4.4 8.7a5.2 5.2 0 0 1 7.2 0"/><path d="M6.5 11.2a2.1 2.1 0 0 1 3 0"/><circle cx="8" cy="13.3" r=".9" fill="currentColor" stroke="none"/>
+                  </svg>
+                  <svg class="ic ic-usb" id="icUsb" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+                    <path d="M8 2.6v10.2"/><circle cx="8" cy="13.4" r="1.2" fill="currentColor" stroke="none"/><path d="M8 5.4 5.2 7.2v1.6"/><circle cx="5.2" cy="9.4" r="1" fill="currentColor" stroke="none"/><path d="M8 7.4l2.6 1.4"/><rect x="10.2" y="8" width="2.4" height="2.4" rx=".4" fill="currentColor" stroke="none"/>
+                  </svg>
+                  <svg class="ic ic-ble off" id="icBle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4.6 4.6l6.9 6.9-3.4 2.8V1.7l3.4 2.8-6.9 6.9"/>
+                  </svg>
+                  <div class="bat"><div class="bat-body"><div class="bat-fill" id="batFill"></div><span class="bat-pct" id="batPct">86</span></div><div class="bat-nub"></div></div>
+                  <svg class="bolt" id="bolt" viewBox="0 0 8 12" aria-hidden="true"><path d="M5.1 0 0 7h3.1L2.2 12 8 4.6H4.7L5.1 0Z" fill="#3EDC81"/></svg>
+                </div>
+              </div>
+
+              <!-- home -->
+              <div class="view v-home" data-view="home" id="vHome">
+                <aside class="task-rail" aria-label="千问办公任务">
+                  <div class="tr-head">
+                    <span class="tr-title">千问办公</span>
+                    <span class="tr-badge" id="trBadge">2</span>
+                  </div>
+                  <div class="tr-list" id="taskList"></div>
+                  <div class="tr-foot">旋转切换 · 短按查看</div>
+                </aside>
+                <div class="dog-stage">
+                <div class="stars" aria-hidden="true">
+                  <i style="left:18px;top:26px"></i><i style="left:40px;top:58px;animation-delay:.9s"></i><i style="left:150px;top:34px;animation-delay:.4s"></i><i style="left:192px;top:76px;animation-delay:1.3s"></i><i style="left:26px;top:96px;animation-delay:1.7s"></i><i style="left:168px;top:18px;animation-delay:2.1s"></i>
+                </div>
+                <div class="home-glow" aria-hidden="true"></div>
+                <div class="home-rug" aria-hidden="true"></div>
+                <div class="home-ball" aria-hidden="true"></div>
+
+                <div class="dog-wrap" id="dogWrap">
+                  <div class="bubble" id="bubble">汪！</div>
+                  <svg class="dog" id="dog" viewBox="0 0 220 200" role="img" aria-label="会动的柴犬">
+                    <defs>
+                      <linearGradient id="furG" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#F8B96F"/><stop offset="1" stop-color="#DE8838"/>
+                      </linearGradient>
+                      <linearGradient id="creamG" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#FFF7E7"/><stop offset="1" stop-color="#FBE2C0"/>
+                      </linearGradient>
+                    </defs>
+                    <ellipse cx="110" cy="192" rx="56" ry="8" fill="#000" opacity=".34"/>
+                    <g class="dog-all">
+                      <g class="tail">
+                        <path d="M74 158C48 156 36 132 50 116c10-12 28-6 28 10" fill="none" stroke="url(#furG)" stroke-width="17" stroke-linecap="round"/>
+                      </g>
+                      <ellipse cx="110" cy="150" rx="50" ry="40" fill="url(#furG)"/>
+                      <ellipse cx="110" cy="160" rx="31" ry="26" fill="url(#creamG)"/>
+                      <rect x="78" y="172" width="24" height="16" rx="8" fill="url(#creamG)"/>
+                      <rect x="118" y="172" width="24" height="16" rx="8" fill="url(#creamG)"/>
+                      <path d="M74 132q36 14 72 0v8q-36 14-72 0z" fill="#8A48FF"/>
+                      <circle cx="110" cy="150" r="5.4" fill="#FFD54A"/>
+                      <g class="head">
+                        <path d="M72 66 64 20l36 24z" fill="url(#furG)"/>
+                        <path d="M148 66l8-46-36 24z" fill="url(#furG)"/>
+                        <path d="M78 58 72 34l22 14z" fill="#FFDCC0"/>
+                        <path d="M142 58l6-24-22 14z" fill="#FFDCC0"/>
+                        <ellipse cx="110" cy="86" rx="46" ry="42" fill="url(#furG)"/>
+                        <ellipse cx="110" cy="102" rx="25" ry="15" fill="url(#creamG)"/>
+                        <ellipse cx="83" cy="98" rx="11" ry="9" fill="url(#creamG)" opacity=".9"/>
+                        <ellipse cx="137" cy="98" rx="11" ry="9" fill="url(#creamG)" opacity=".9"/>
+                        <ellipse cx="93" cy="73" rx="6" ry="2.5" fill="#FFF3DF" opacity=".85"/>
+                        <ellipse cx="127" cy="73" rx="6" ry="2.5" fill="#FFF3DF" opacity=".85"/>
+                        <ellipse cx="78" cy="96" rx="6" ry="3.4" fill="#FF9BA8" opacity=".5"/>
+                        <ellipse cx="142" cy="96" rx="6" ry="3.4" fill="#FF9BA8" opacity=".5"/>
+                        <g class="eye"><circle cx="93" cy="83" r="5.4" fill="#2E2118"/><circle cx="95" cy="81" r="1.7" fill="#fff"/></g>
+                        <g class="eye"><circle cx="127" cy="83" r="5.4" fill="#2E2118"/><circle cx="129" cy="81" r="1.7" fill="#fff"/></g>
+                        <path d="M103 94q7-4 14 0-1 7-7 8-6-1-7-8z" fill="#33241C"/>
+                        <g class="mouth-closed" stroke="#33241C" stroke-width="1.6" stroke-linecap="round" fill="none">
+                          <path d="M110 102v4"/><path d="M110 106q-6 6-11 1"/><path d="M110 106q6 6 11 1"/>
+                        </g>
+                        <g class="tongue">
+                          <path d="M105 108q5-2 10 0 1 10-5 12-6-2-5-12z" fill="#FF8FA3"/>
+                          <path d="M110 109v9" stroke="#E86C85" stroke-width="1"/>
+                        </g>
+                        <g class="mouth-open">
+                          <path d="M100 104q10-4 20 0-1 12-10 14-9-2-10-14z" fill="#43201F"/>
+                          <path d="M105 112q5-4 10 0-1 5-5 6-4-1-5-6z" fill="#FF8FA3"/>
+                        </g>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+
+                <div class="home-foot">
+                  <span>长按旋钮 <b>程序坞</b></span>
+                  <span>·</span>
+                  <span><b>K1–K6</b> 逗它玩</span>
+                </div>
+                </div>
+              </div>
+
+              <!-- task detail -->
+              <div class="view v-task" data-view="task" id="vTask" hidden>
+                <div class="td-card">
+                  <div class="td-top">
+                    <span class="td-org">千问办公 · 任务</span>
+                    <span class="tpill" id="tdPill"><i class="spin"></i>处理中</span>
+                  </div>
+                  <div class="td-name" id="tdName">周报汇总</div>
+                  <div class="td-meta" id="tdMeta"></div>
+                  <div class="td-body" id="tdBody"></div>
+                  <div class="td-rows" id="tdRows"></div>
+                  <div class="td-foot">短按返回 · 长按程序坞</div>
+                </div>
+              </div>
+
+              <!-- dock -->
+              <div class="view v-dock" data-view="dock" id="vDock" hidden>
+                <div class="dock" id="dockList">
+                  <div class="dock-card" data-app="0">
+                    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                      <path d="M5 9.5h22M5 16h22M5 22.5h22"/>
+                      <circle cx="12" cy="9.5" r="2.6" fill="currentColor"/>
+                      <circle cx="21" cy="16" r="2.6" fill="currentColor"/>
+                      <circle cx="9.5" cy="22.5" r="2.6" fill="currentColor"/>
+                    </svg>
+                    <span>设置</span>
+                  </div>
+                  <div class="dock-card" data-app="1">
+                    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M6 6h20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-9l-6 4v-4H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>
+                      <path d="M10.5 14h.01M16 14h.01M21.5 14h.01"/>
+                    </svg>
+                    <span>聊天</span>
+                  </div>
+                  <div class="dock-card" data-app="2">
+                    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4 22c4 0 4-7 8-7s4 6 8 6 4-8 8-8"/>
+                      <circle cx="26" cy="13" r="3.6" fill="currentColor" stroke="none"/>
+                      <circle cx="6" cy="25" r="2" fill="currentColor" stroke="none"/>
+                    </svg>
+                    <span>贪吃蛇</span>
+                  </div>
+                </div>
+                <div class="view-hint">旋钮切换 · 短按进入 · 长按返回</div>
+              </div>
+
+              <!-- settings -->
+              <div class="view v-set" data-view="settings" id="vSet" hidden>
+                <div class="set-list" id="setList"></div>
+                <div class="view-hint" id="setHint">旋钮选择 · 短按调整 · 长按返回</div>
+              </div>
+
+              <!-- chat -->
+              <div class="view v-chat" data-view="chat" id="vChat" hidden>
+                <div class="chat-head">
+                  <span class="avatar" aria-hidden="true">
+                    <svg viewBox="0 0 16 16"><rect width="16" height="16" fill="#2A2140"/><circle cx="8" cy="8.8" r="4.5" fill="#F2A65A"/><path d="M3.9 5.6 3.2 2l3.1 1.9zM12.1 5.6 12.8 2 9.7 3.9z" fill="#F2A65A"/><circle cx="6.5" cy="8.4" r=".75" fill="#2E2118"/><circle cx="9.5" cy="8.4" r=".75" fill="#2E2118"/><path d="M7.2 10.4q.8.8 1.6 0" stroke="#2E2118" stroke-width=".7" fill="none" stroke-linecap="round"/></svg>
+                  </span>
+                  <span class="chat-name">Kiro 小狗</span>
+                  <span class="chat-state">在线 · 设备</span>
+                </div>
+                <div class="chat-list" id="chatList">
+                  <div class="time">09:24</div>
+                  <div class="msg">
+                    <span class="avatar" aria-hidden="true">
+                      <svg viewBox="0 0 16 16"><rect width="16" height="16" fill="#2A2140"/><circle cx="8" cy="8.8" r="4.5" fill="#F2A65A"/><path d="M3.9 5.6 3.2 2l3.1 1.9zM12.1 5.6 12.8 2 9.7 3.9z" fill="#F2A65A"/><circle cx="6.5" cy="8.4" r=".75" fill="#2E2118"/><circle cx="9.5" cy="8.4" r=".75" fill="#2E2118"/><path d="M7.2 10.4q.8.8 1.6 0" stroke="#2E2118" stroke-width=".7" fill="none" stroke-linecap="round"/></svg>
+                    </span>
+                    <div class="bub">早上好呀！今天想玩点什么？</div>
+                  </div>
+                  <div class="msg me">
+                    <div class="bub">陪我玩一会儿吧</div>
+                    <span class="avatar" aria-hidden="true">
+                      <svg viewBox="0 0 16 16"><rect width="16" height="16" fill="#2F5C3F"/><circle cx="8" cy="5.8" r="2.5" fill="#E9F7EE"/><path d="M3.4 14q4.6-4.4 9.2 0z" fill="#E9F7EE"/></svg>
+                    </span>
+                  </div>
+                  <div class="msg">
+                    <span class="avatar" aria-hidden="true">
+                      <svg viewBox="0 0 16 16"><rect width="16" height="16" fill="#2A2140"/><circle cx="8" cy="8.8" r="4.5" fill="#F2A65A"/><path d="M3.9 5.6 3.2 2l3.1 1.9zM12.1 5.6 12.8 2 9.7 3.9z" fill="#F2A65A"/><circle cx="6.5" cy="8.4" r=".75" fill="#2E2118"/><circle cx="9.5" cy="8.4" r=".75" fill="#2E2118"/><path d="M7.2 10.4q.8.8 1.6 0" stroke="#2E2118" stroke-width=".7" fill="none" stroke-linecap="round"/></svg>
+                    </span>
+                    <div class="bub">好呀，先摸摸头，再一起看窗外。</div>
+                  </div>
+                </div>
+                <div class="chat-foot" id="chatFoot"><span class="pulse"></span><span id="chatFootText">按住 K5 说话</span></div>
+              </div>
+
+              <!-- snake -->
+              <div class="view v-snake" data-view="snake" id="vSnake" hidden>
+                <div class="sn-top"><span>分数 <b id="snScore">0</b></span><span>最高 <b id="snBest">0</b></span></div>
+                <canvas id="snake" width="288" height="168"></canvas>
+                <div class="view-hint">K2 ↑ · K5 ↓ · K4 ← · K6 → · 长按退出</div>
+                <div class="sn-over" id="snOver" hidden>
+                  <div class="sn-over-card">
+                    <strong id="snOverTitle">游戏结束</strong>
+                    <span id="snOverSub">得分 0 · 按旋钮重来</span>
+                    <em id="snOverHint">PRESS KNOB</em>
+                  </div>
+                </div>
+              </div>
+
+              <div class="toast" id="toast">已打开配网窗口（原型）</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="device-meta"><b>320 × 240</b> · ST7789 · 六键 + EC11</div>
+
+      <!-- physical controls -->
+      <div class="controls" aria-label="设备按键">
+        <button class="keycap" type="button" data-key="1" aria-label="按键 1，摇尾巴"><b>K1</b><small>摇尾巴</small></button>
+        <button class="keycap" type="button" data-key="2" aria-label="按键 2，吐舌头"><b>K2</b><small>吐舌头</small></button>
+        <button class="keycap" type="button" data-key="3" aria-label="按键 3，汪汪叫"><b>K3</b><small>汪汪叫</small></button>
+        <button class="keycap" type="button" data-key="4" aria-label="按键 4，转圈圈"><b>K4</b><small>转圈圈</small></button>
+        <button class="keycap" type="button" data-key="5" aria-label="按键 5，歪头"><b>K5</b><small>歪头</small></button>
+        <button class="keycap" type="button" data-key="6" aria-label="按键 6，跳一下"><b>K6</b><small>跳一下</small></button>
+        <div class="knob-wrap">
+          <button class="knob" id="knob" type="button" aria-label="旋钮：短按确认，长按进入程序坞"><span class="knob-mark" id="knobMark"></span></button>
+          <span class="knob-label">旋钮 · 长按</span>
+        </div>
+      </div>
+      <div class="ctrl-hint">
+        <kbd>1</kbd>–<kbd>6</kbd> 按物理键 · <kbd>Q</kbd>/<kbd>E</kbd> 旋转 · <kbd>空格</kbd> 按下 · <kbd>Shift</kbd>+<kbd>空格</kbd> 长按
+      </div>
+
+      <div class="jump-wrap">
+        <div class="jump-label">直接预览</div>
+        <div class="jump" id="jump">
+          <button type="button" data-go="home" class="on">主页</button>
+          <button type="button" data-go="dock">程序坞</button>
+          <button type="button" data-go="settings">设置</button>
+          <button type="button" data-go="task">任务</button>
+          <button type="button" data-go="chat">聊天</button>
+          <button type="button" data-go="snake">贪吃蛇</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============== notes =============== -->
+    <aside class="notes">
+      <div class="note-block">
+        <h2>现在看到的状态</h2>
+        <div class="event" id="eventLine"><i></i><span>原型已就绪，按 1–6 或点按按键试试</span></div>
+        <div class="state-row">
+          <button class="mini" type="button" id="batBtn">电量 86%</button>
+          <button class="mini" type="button" id="chgBtn">充电中</button>
+          <button class="mini" type="button" id="taskBtn">模拟任务完成</button>
+        </div>
+        <p style="margin-top:10px">用右上角按钮切换，核对状态栏的三色电量与绿色闪电。</p>
+      </div>
+
+      <div class="note-block">
+        <h2>按键与旋钮</h2>
+        <table class="kmap">
+          <thead><tr><th>键</th><th>主页</th><th>贪吃蛇</th></tr></thead>
+          <tbody>
+            <tr><td class="k">K1</td><td>摇尾巴</td><td class="dir">—</td></tr>
+            <tr><td class="k">K2</td><td>吐舌头</td><td class="dir">↑ 上</td></tr>
+            <tr><td class="k">K3</td><td>汪汪叫</td><td class="dir">—</td></tr>
+            <tr><td class="k">K4</td><td>转圈圈</td><td class="dir">← 左</td></tr>
+            <tr><td class="k">K5</td><td>歪头</td><td class="dir">↓ 下</td></tr>
+            <tr><td class="k">K6</td><td>跳一下</td><td class="dir">→ 右</td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:10px">旋钮：主页旋转切换任务、短按查看任务（绿点随之清除）、<strong>长按进入或退出程序坞</strong>；其他页面旋转调值或滚动，短按确认。聊天页按住 K5 说话。</p>
+      </div>
+
+      <div class="note-block">
+        <h2>页面</h2>
+        <ul class="pages">
+          <li><span class="n">01</span><span><b>开机动画</b>　紫色底，240×65 白框 + Ki-board 字样，约 1.5 s。</span></li>
+          <li><span class="n">02</span><span><b>主页</b>　左侧千问办公任务栏，右侧柴犬；呼吸、眨眼、轻摇尾巴，按键触发六个动作。</span></li>
+          <li><span class="n">03</span><span><b>任务详情</b>　打开即视为已查看，未读绿点消失；处理中的任务显示进度。</span></li>
+          <li><span class="n">04</span><span><b>程序坞</b>　设置 / 聊天 / 贪吃蛇三张卡片，选中卡片上浮发光。</span></li>
+          <li><span class="n">05</span><span><b>设置</b>　音量、亮度、LED 灯效、语言、配网模式。</span></li>
+          <li><span class="n">06</span><span><b>聊天</b>　与 WeChat 页面同构：头像 + 气泡 + 时间戳，深色底、绿色用户气泡。</span></li>
+          <li><span class="n">07</span><span><b>贪吃蛇</b>　24×14 格，K2/K5/K4/K6 控制方向，旋钮重开。</span></li>
+        </ul>
+      </div>
+
+      <div class="note-block">
+        <h2>千问办公任务</h2>
+        <p>左侧列表对应 bff-demo 的会话摘要（<strong>name / status / updated_at</strong>）：执行中的会话显示紫色「处理中」和转圈，执行结束的会话显示绿点；标题右侧的紫色数字是未读数。</p>
+        <p>打开任务详情即视为已查看，绿点消失、未读数减一。右栏「模拟任务完成」可把一个处理中的任务切到完成，观察绿点亮起。</p>
+      </div>
+
+      <div class="note-block">
+        <h2>状态栏对齐</h2>
+        <p>22 px 高、紫底，左边是页面标题，右边依次为 Wi-Fi、USB、BLE、电量。与 <strong>ak_statuslcd.c</strong> 一致：</p>
+        <div class="swatches">
+          <span class="sw"><i style="background:#3EDC81"></i>≥60 绿</span>
+          <span class="sw"><i style="background:#FFD54A"></i>30–59 黄</span>
+          <span class="sw"><i style="background:#FF5A5A"></i>&lt;30 红</span>
+          <span class="sw"><i style="background:#8A48FF"></i>#8A48FF</span>
+        </div>
+        <p style="margin-top:10px">充电时电量右侧亮绿色闪电，充满即熄灭。</p>
+      </div>
+
+      <div class="note-block">
+        <h2>待你确认</h2>
+        <ul class="checks">
+          <li>小狗形象：现在画的是<b>柴犬</b>，要不要换柯基或斑点狗？</li>
+          <li>聊天页用<b>深色</b>（与设备整体一致）还是照搬 we_chat 的浅绿主题？</li>
+          <li>程序坞只放三个够不够，要不要加音乐 / 番茄钟？</li>
+          <li>六个动作的分配是否合适（摇尾 / 吐舌 / 汪汪 / 转圈 / 歪头 / 跳）？</li>
+        </ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>ki-board-on-qianwen · UI 原型，仅用于评审</span>
+    <span>声音、语音识别与云端均为模拟</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  var state = {
+    view: 'home',
+    splash: true,
+    battery: 86,
+    charging: true,
+    wifi: true,
+    usb: true,
+    ble: false,
+    dockIndex: 1,
+    currentTask: null,
+    settingsIndex: 0,
+    editing: false,
+    snakeAlive: false,
+    knobRot: 0
+  };
+
+  var TITLES = { home: '主页', task: '任务', dock: '程序坞', settings: '设置', chat: '聊天', snake: '贪吃蛇' };
+
+  /* ---------------- qianwen office tasks ---------------- */
+  var TASKS = [
+    { id:'sess_9f2c', name:'整理季度销售数据', state:'running', agent:'数据助手', time:'', progress:28,
+      body:['读取 3 个区域的销售明细，共 42 张表。','汇总完成后会在主页亮起绿点，点开即清除。'] },
+    { id:'sess_41ab', name:'生成产品需求文档', state:'running', agent:'文档助手', time:'', progress:64,
+      body:['按模板生成产品需求文档。','包含验收标准、埋点说明和上线检查项。'] },
+    { id:'sess_7c05', name:'周报汇总', state:'done', agent:'周报助手', time:'2 分钟前', unread:true,
+      body:['本周共汇总 6 个项目：2 个按计划、3 个有延期风险、1 个已上线。','风险项已按负责人列好，可复制到群里。','风险最高的两项：A 项目第三方接口延期、C 项目测试资源不足。'] },
+    { id:'sess_2d18', name:'合同要点提取', state:'done', agent:'法务助手', time:'18 分钟前', unread:false,
+      body:['合同 12 页，提取 7 个关键条款。','付款周期 30 天、违约金 5%、自动续约需提前 30 天书面通知。','如需逐条比对，可以在聊天页继续追问。'] },
+    { id:'sess_b640', name:'客户反馈归类', state:'done', agent:'客服助手', time:'1 小时前', unread:true,
+      body:['148 条客户反馈归为 5 类，其中「交付延迟」占比最高（31%）。','已生成词频表和三条改进建议。','建议先处理「交付延迟」相关工单。'] }
+  ];
+  var taskIndex = 0;
+
+  function renderTasks() {
+    var list = $('#taskList');
+    list.innerHTML = '';
+    TASKS.forEach(function (t, i) {
+      var el = document.createElement('div');
+      el.className = 'task' + (i === taskIndex ? ' sel' : '') + (t.state === 'running' ? ' running' : '');
+      var name = document.createElement('div');
+      name.className = 'tname';
+      name.textContent = t.name;
+      var meta = document.createElement('div');
+      meta.className = 'tmeta';
+      if (t.state === 'running') {
+        var pill = document.createElement('span');
+        pill.className = 'tpill';
+        pill.innerHTML = '<i class="spin"></i>处理中';
+        meta.appendChild(pill);
+      } else {
+        var tm = document.createElement('span');
+        tm.textContent = t.time || '已完成';
+        meta.appendChild(tm);
+        if (t.unread) {
+          var dot = document.createElement('i');
+          dot.className = 'tdot';
+          meta.appendChild(dot);
+        }
+      }
+      el.appendChild(name);
+      el.appendChild(meta);
+      el.addEventListener('click', function () { taskIndex = i; openTask(); });
+      list.appendChild(el);
+    });
+    var unread = TASKS.filter(function (t) { return t.state === 'done' && t.unread; }).length;
+    var badge = $('#trBadge');
+    badge.textContent = String(unread);
+    badge.style.display = unread ? 'flex' : 'none';
+  }
+
+  function renderTaskDetail(t) {
+    var pill = $('#tdPill');
+    if (t.state === 'running') {
+      pill.className = 'tpill';
+      pill.innerHTML = '<i class="spin"></i>处理中';
+    } else {
+      pill.className = 'tpill done';
+      pill.textContent = '已完成';
+    }
+    $('#tdName').textContent = t.name;
+    var meta = $('#tdMeta');
+    meta.innerHTML = '';
+    if (t.state === 'running') {
+      var a = document.createElement('span');
+      a.textContent = '进行中 · ' + t.agent;
+      meta.appendChild(a);
+    } else {
+      var b = document.createElement('span');
+      b.className = 'done';
+      b.textContent = '已完成';
+      meta.appendChild(b);
+      var c = document.createElement('span');
+      c.textContent = t.time + ' · ' + t.agent;
+      meta.appendChild(c);
+    }
+    var body = $('#tdBody');
+    body.innerHTML = '';
+    (t.body || []).forEach(function (line) {
+      var p = document.createElement('p');
+      p.textContent = line;
+      body.appendChild(p);
+    });
+    if (t.state === 'running') {
+      var prog = document.createElement('div');
+      prog.className = 'td-prog';
+      var fill = document.createElement('i');
+      fill.style.width = Math.max(4, t.progress || 0) + '%';
+      prog.appendChild(fill);
+      body.appendChild(prog);
+    }
+    var rows = $('#tdRows');
+    rows.innerHTML = '';
+    [['来源', '千问办公 · 会话'], ['会话', t.id], ['代理', t.agent], ['更新', t.state === 'running' ? '进行中' : t.time]].forEach(function (r) {
+      var d = document.createElement('div');
+      var k = document.createElement('span');
+      k.textContent = r[0];
+      var v = document.createElement('b');
+      v.textContent = r[1];
+      d.appendChild(k);
+      d.appendChild(v);
+      rows.appendChild(d);
+    });
+    body.scrollTop = 0;
+  }
+
+  function openTask() {
+    var t = TASKS[taskIndex];
+    if (!t) return;
+    var wasUnread = t.state === 'done' && t.unread;
+    if (wasUnread) { t.unread = false; renderTasks(); }
+    state.currentTask = t;
+    renderTaskDetail(t);
+    setView('task');
+    event('查看任务 · ' + t.name + (wasUnread ? ' · 绿点已清除' : ''));
+  }
+
+  /* ---------------- status bar ---------------- */
+  function renderStatus() {
+    var b = state.battery;
+    var fill = $('#batFill');
+    var pct = $('#batPct');
+    var bolt = $('#bolt');
+    fill.style.width = Math.max(4, b) + '%';
+    fill.style.background = b >= 60 ? 'var(--g)' : (b >= 30 ? 'var(--y)' : 'var(--r)');
+    pct.textContent = String(b);
+    pct.style.color = b < 30 ? '#fff' : '#0B0A10';
+    pct.style.textShadow = b < 30 ? '0 0 2px rgba(0,0,0,.6)' : '0 0 2px rgba(255,255,255,.55)';
+    bolt.style.display = state.charging ? 'block' : 'none';
+    $('#icWifi').classList.toggle('off', !state.wifi);
+    $('#icUsb').classList.toggle('off', !state.usb);
+    $('#icBle').classList.toggle('off', !state.ble);
+  }
+
+  /* ---------------- events line ---------------- */
+  var lastEvent = '原型已就绪，按 1–6 或点按按键试试';
+  function event(msg) {
+    lastEvent = msg;
+    $('#eventLine span').textContent = msg;
+  }
+
+  /* ---------------- views ---------------- */
+  function setView(v) {
+    state.view = v;
+    state.editing = false;
+    $$('.view').forEach(function (el) { el.hidden = el.getAttribute('data-view') !== v; });
+    $('#sbTitle').textContent = TITLES[v];
+    $$('#jump button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === v); });
+    if (v === 'dock') renderDock();
+    if (v === 'settings') renderSettings();
+    if (v === 'chat') {
+      setFootIdle();
+      var list = $('#chatList');
+      requestAnimationFrame(function () { list.scrollTop = list.scrollHeight; });
+    }
+    if (v === 'snake') startSnake(); else stopSnake();
+    if (v === 'home') {
+      $('#vHome').style.animation = 'none';
+      void $('#vHome').offsetWidth;
+      $('#vHome').style.animation = '';
+    }
+    event('切换页面 → ' + TITLES[v]);
+  }
+
+  /* ---------------- dog ---------------- */
+  var DOG_ACTIONS = {
+    1: { act: 'wag', text: '摇尾巴～', dur: 1150 },
+    2: { act: 'tongue', text: '略略略', dur: 1400 },
+    3: { act: 'bark', text: '汪！汪！', dur: 900 },
+    4: { act: 'spin', text: '转圈圈！', dur: 1000 },
+    5: { act: 'tilt', text: '歪头？', dur: 1000 },
+    6: { act: 'jump', text: '嗨呀！', dur: 850 }
+  };
+  var dogTimer = 0, bubbleTimer = 0;
+
+  function bubble(text) {
+    var b = $('#bubble');
+    b.textContent = text;
+    b.classList.remove('show');
+    void b.offsetWidth;
+    b.classList.add('show');
+    clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(function () { b.classList.remove('show'); }, 1500);
+  }
+
+  function hearts(n) {
+    var wrap = $('#dogWrap');
+    for (var i = 0; i < n; i++) {
+      (function (i) {
+        var h = document.createElement('div');
+        h.className = 'heart';
+        h.textContent = '♥';
+        h.style.left = (52 + Math.random() * 92) + 'px';
+        h.style.top = (58 + Math.random() * 26) + 'px';
+        h.style.animationDelay = (i * 70) + 'ms';
+        wrap.appendChild(h);
+        setTimeout(function () { h.remove(); }, 1600);
+      })(i);
+    }
+  }
+
+  function dogAct(n) {
+    if (state.view !== 'home' || state.splash) return;
+    var a = DOG_ACTIONS[n];
+    if (!a) return;
+    var dog = $('#dog');
+    dog.removeAttribute('data-act');
+    void dog.getBoundingClientRect().width;
+    dog.setAttribute('data-act', a.act);
+    bubble(a.text);
+    if (a.act === 'bark' || a.act === 'jump' || a.act === 'wag' || a.act === 'tongue') hearts(3);
+    clearTimeout(dogTimer);
+    dogTimer = setTimeout(function () { dog.removeAttribute('data-act'); }, a.dur);
+    event('按下 K' + n + ' → ' + a.text.replace(/[～！？]/g, ''));
+  }
+
+  var idleActs = ['tilt', 'tilt', 'wag'];
+  setInterval(function () {
+    if (state.view !== 'home' || state.splash) return;
+    var dog = $('#dog');
+    if (dog.getAttribute('data-act')) return;
+    var a = idleActs[Math.floor(Math.random() * idleActs.length)];
+    dog.setAttribute('data-act', a);
+    setTimeout(function () { dog.removeAttribute('data-act'); }, 1000);
+  }, 8200);
+
+  /* ---------------- dock ---------------- */
+  function renderDock() {
+    $$('#dockList .dock-card').forEach(function (c, i) {
+      c.classList.toggle('sel', i === state.dockIndex);
+    });
+  }
+  function openApp(i) {
+    state.dockIndex = i;
+    renderDock();
+    if (i === 0) setView('settings');
+    else if (i === 1) setView('chat');
+    else setView('snake');
+  }
+
+  /* ---------------- settings ---------------- */
+  var SETTINGS = [
+    { name: '音量', type: 'range', value: 60 },
+    { name: '亮度', type: 'range', value: 80 },
+    { name: 'LED 灯效', type: 'enum', value: 2, options: ['关', '开', '跟随'] },
+    { name: '语言', type: 'enum', value: 0, options: ['中文', 'English'] },
+    { name: '配网模式', type: 'action' }
+  ];
+
+  function settingValueText(s) {
+    if (s.type === 'range') return s.value + (s.name === '亮度' ? '%' : '');
+    if (s.type === 'enum') return s.options[s.value];
+    return 'BLE + AP ›';
+  }
+
+  function renderSettings() {
+    var list = $('#setList');
+    list.innerHTML = '';
+    SETTINGS.forEach(function (s, i) {
+      var row = document.createElement('div');
+      row.className = 'set-row' + (i === state.settingsIndex ? ' sel' : '') +
+        (i === state.settingsIndex && state.editing ? ' editing' : '');
+      var name = document.createElement('span');
+      name.className = 'set-name';
+      name.textContent = s.name;
+      var val = document.createElement('span');
+      val.className = 'set-val';
+      if (s.type === 'range') {
+        var bar = document.createElement('span');
+        bar.className = 'set-bar';
+        var fill = document.createElement('i');
+        fill.style.width = s.value + '%';
+        bar.appendChild(fill);
+        val.appendChild(bar);
+        var num = document.createElement('span');
+        num.textContent = settingValueText(s);
+        val.appendChild(num);
+      } else {
+        val.textContent = settingValueText(s);
+      }
+      row.appendChild(name);
+      row.appendChild(val);
+      row.addEventListener('click', function () {
+        state.settingsIndex = i;
+        knobPress();
+      });
+      list.appendChild(row);
+    });
+    $('#setHint').textContent = state.editing
+      ? (SETTINGS[state.settingsIndex].type === 'range' ? '旋转调整 · 短按确认' : '旋转切换选项 · 短按确认')
+      : '旋钮选择 · 短按调整 · 长按返回';
+  }
+
+  function adjustSetting(delta) {
+    var s = SETTINGS[state.settingsIndex];
+    if (s.type === 'range') {
+      s.value = Math.max(0, Math.min(100, s.value + delta * 10));
+    } else if (s.type === 'enum') {
+      s.value = (s.value + delta + s.options.length) % s.options.length;
+    }
+    renderSettings();
+    event('设置 · ' + s.name + ' = ' + settingValueText(s));
+  }
+
+  function toast(text) {
+    var t = $('#toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { t.classList.remove('show'); }, 1600);
+  }
+
+  function toggleSetting() {
+    var s = SETTINGS[state.settingsIndex];
+    if (s.type === 'range') {
+      state.editing = !state.editing;
+      renderSettings();
+      event((state.editing ? '调整 ' : '确认 ') + s.name);
+    } else if (s.type === 'enum') {
+      s.value = (s.value + 1) % s.options.length;
+      renderSettings();
+      event('设置 · ' + s.name + ' = ' + settingValueText(s));
+    } else {
+      toast('已打开配网窗口（原型）');
+      event('设置 · 打开配网窗口');
+    }
+  }
+
+  /* ---------------- chat ---------------- */
+  var AVATAR_AI = '<svg viewBox="0 0 16 16"><rect width="16" height="16" fill="#2A2140"/><circle cx="8" cy="8.8" r="4.5" fill="#F2A65A"/><path d="M3.9 5.6 3.2 2l3.1 1.9zM12.1 5.6 12.8 2 9.7 3.9z" fill="#F2A65A"/><circle cx="6.5" cy="8.4" r=".75" fill="#2E2118"/><circle cx="9.5" cy="8.4" r=".75" fill="#2E2118"/><path d="M7.2 10.4q.8.8 1.6 0" stroke="#2E2118" stroke-width=".7" fill="none" stroke-linecap="round"/></svg>';
+  var AVATAR_ME = '<svg viewBox="0 0 16 16"><rect width="16" height="16" fill="#2F5C3F"/><circle cx="8" cy="5.8" r="2.5" fill="#E9F7EE"/><path d="M3.4 14q4.6-4.4 9.2 0z" fill="#E9F7EE"/></svg>';
+  var TALK_USER = ['陪我玩一会儿吧', '你今天乖不乖？', '给我讲个笑话', '我有点累了', '唱首歌听听'];
+  var TALK_AI = ['当然可以！我一直在等你。', '我很乖的，尾巴都摇酸了。', '为什么小狗不玩电脑？因为它怕鼠标。', '那就趴一会儿吧，我守着你。', '汪～（清嗓子）一闪一闪亮晶晶…'];
+  var talkIdx = 0, listening = false;
+
+  function setFootIdle() {
+    $('#chatFoot').classList.remove('on');
+    $('#chatFootText').textContent = '按住 K5 说话';
+  }
+
+  function scrollChat() {
+    var list = $('#chatList');
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function addMsg(who, text) {
+    var list = $('#chatList');
+    var msg = document.createElement('div');
+    msg.className = 'msg' + (who === 'me' ? ' me' : '');
+    var av = document.createElement('span');
+    av.className = 'avatar';
+    av.innerHTML = who === 'me' ? AVATAR_ME : AVATAR_AI;
+    av.setAttribute('aria-hidden', 'true');
+    var bub = document.createElement('div');
+    bub.className = 'bub';
+    bub.textContent = text;
+    if (who === 'me') {
+      msg.appendChild(bub);
+      msg.appendChild(av);
+    } else {
+      msg.appendChild(av);
+      msg.appendChild(bub);
+    }
+    list.appendChild(msg);
+    scrollChat();
+    return msg;
+  }
+
+  function addTyping() {
+    var list = $('#chatList');
+    var t = document.createElement('div');
+    t.className = 'typing';
+    t.innerHTML = '<i></i><i></i><i></i>';
+    list.appendChild(t);
+    scrollChat();
+    return t;
+  }
+
+  function startTalk() {
+    if (state.view !== 'chat' || listening || state.splash) return;
+    listening = true;
+    $('#chatFoot').classList.add('on');
+    $('#chatFootText').textContent = '正在听… 松开结束';
+    event('聊天 · 开始录音（模拟）');
+  }
+
+  function endTalk() {
+    if (!listening) return;
+    listening = false;
+    setFootIdle();
+    var mine = TALK_USER[talkIdx % TALK_USER.length];
+    addMsg('me', mine);
+    event('聊天 · 你：' + mine);
+    talkIdx++;
+    var t = addTyping();
+    setTimeout(function () {
+      t.remove();
+      var reply = TALK_AI[(talkIdx - 1) % TALK_AI.length];
+      addMsg('ai', reply);
+      event('聊天 · Kiro：' + reply);
+    }, 1150);
+  }
+
+  /* ---------------- snake ---------------- */
+  var CELL = 12, COLS = 24, ROWS = 14;
+  var cv = $('#snake');
+  var ctx = cv.getContext('2d');
+  var snake = [], dir = { x: 1, y: 0 }, nextDir = dir, food = { x: 18, y: 4 };
+  var snScore = 0, snAlive = false, snRunning = false, snTimer = 0;
+
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+    else ctx.rect(x, y, w, h);
+  }
+
+  function placeFood() {
+    var guard = 0;
+    do {
+      food = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+      guard++;
+    } while (guard < 300 && snake.some(function (s) { return s.x === food.x && s.y === food.y; }));
+  }
+
+  function drawSnake() {
+    ctx.fillStyle = '#151129';
+    ctx.fillRect(0, 0, 288, 168);
+    ctx.strokeStyle = 'rgba(255,255,255,.05)';
+    ctx.lineWidth = 1;
+    for (var x = 0; x <= COLS; x++) {
+      ctx.beginPath(); ctx.moveTo(x * CELL + .5, 0); ctx.lineTo(x * CELL + .5, 168); ctx.stroke();
+    }
+    for (var y = 0; y <= ROWS; y++) {
+      ctx.beginPath(); ctx.moveTo(0, y * CELL + .5); ctx.lineTo(288, y * CELL + .5); ctx.stroke();
+    }
+    ctx.fillStyle = '#FFB35C';
+    rr(food.x * CELL + 2, food.y * CELL + 2, CELL - 4, CELL - 4, 4);
+    ctx.fill();
+    snake.forEach(function (s, i) {
+      ctx.fillStyle = i === 0 ? '#C2A6FF' : '#8A48FF';
+      rr(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2, 3);
+      ctx.fill();
+    });
+    if (snake.length) {
+      var h = snake[0];
+      ctx.fillStyle = '#1A1226';
+      var cx = h.x * CELL + CELL / 2, cy = h.y * CELL + CELL / 2;
+      var ox = dir.x * 1.6, oy = dir.y * 1.6;
+      ctx.beginPath(); ctx.arc(cx - 2 + ox, cy - 2 + oy, 1.1, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 2 + ox, cy - 2 + oy, 1.1, 0, 7); ctx.fill();
+    }
+  }
+
+  function startSnake() {
+    snake = [{ x: 5, y: 7 }, { x: 4, y: 7 }, { x: 3, y: 7 }];
+    dir = { x: 1, y: 0 };
+    nextDir = dir;
+    snScore = 0;
+    snAlive = true;
+    snRunning = false;
+    placeFood();
+    $('#snScore').textContent = '0';
+    $('#snOver').hidden = false;
+    $('#snOverTitle').textContent = '贪吃蛇';
+    $('#snOverSub').textContent = '按 K2 / K5 / K4 / K6 开始';
+    $('#snOverHint').textContent = '↑ ↓ ← →';
+    drawSnake();
+    stopSnake();
+    snTimer = setInterval(snakeTick, 150);
+  }
+
+  function stopSnake() {
+    if (snTimer) { clearInterval(snTimer); snTimer = 0; }
+  }
+
+  function snakeTick() {
+    if (!snAlive || !snRunning) return;
+    dir = nextDir;
+    var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    var hitSelf = snake.some(function (s) { return s.x === head.x && s.y === head.y; });
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS || hitSelf) {
+      snakeOver();
+      return;
+    }
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      snScore++;
+      $('#snScore').textContent = String(snScore);
+      if (snScore > 12) $('#snBest').textContent = String(snScore);
+      placeFood();
+    } else {
+      snake.pop();
+    }
+    drawSnake();
+  }
+
+  function snakeOver() {
+    snAlive = false;
+    snRunning = false;
+    stopSnake();
+    state.snakeAlive = false;
+    $('#snOverTitle').textContent = '游戏结束';
+    $('#snOverSub').textContent = '得分 ' + snScore + ' · 按旋钮重来';
+    $('#snOverHint').textContent = 'PRESS KNOB';
+    $('#snOver').hidden = false;
+    event('贪吃蛇结束 · 得分 ' + snScore);
+  }
+
+  function snakeDir(k) {
+    var map = { 2: { x: 0, y: -1 }, 5: { x: 0, y: 1 }, 4: { x: -1, y: 0 }, 6: { x: 1, y: 0 } };
+    var d = map[k];
+    if (!d) return;
+    if (d.x === -dir.x && d.y === -dir.y) return;
+    nextDir = d;
+    if (!snRunning) {
+      snRunning = true;
+      $('#snOver').hidden = true;
+    }
+    event('贪吃蛇 · 方向 ' + (k === 2 ? '↑' : k === 5 ? '↓' : k === 4 ? '←' : '→'));
+  }
+
+  /* ---------------- input ---------------- */
+  function pressKey(n) {
+    if (state.splash) return;
+    switch (state.view) {
+      case 'home': dogAct(n); break;
+      case 'snake': snakeDir(n); break;
+      case 'chat': if (n === 5) startTalk(); break;
+      case 'dock': if (n <= 3) openApp(n - 1); break;
+      case 'settings': if (n === 1) setView('dock'); break;
+    }
+  }
+
+  function rotary(delta) {
+    if (state.splash) return;
+    state.knobRot += delta * 32;
+    $('#knobMark').style.setProperty('--rot', state.knobRot + 'deg');
+    if (state.view === 'dock') {
+      state.dockIndex = (state.dockIndex + delta + 3) % 3;
+      renderDock();
+      event('程序坞 · ' + ['设置', '聊天', '贪吃蛇'][state.dockIndex]);
+    } else if (state.view === 'settings') {
+      if (state.editing) {
+        adjustSetting(delta);
+      } else {
+        state.settingsIndex = (state.settingsIndex + delta + SETTINGS.length) % SETTINGS.length;
+        renderSettings();
+      }
+    } else if (state.view === 'chat') {
+      $('#chatList').scrollBy({ top: delta * 40, behavior: 'smooth' });
+    } else if (state.view === 'home') {
+      if (TASKS.length) {
+        taskIndex = (taskIndex + delta + TASKS.length) % TASKS.length;
+        renderTasks();
+        event('任务 · ' + TASKS[taskIndex].name);
+      }
+    } else if (state.view === 'task') {
+      $('#tdBody').scrollBy({ top: delta * 30, behavior: 'smooth' });
+    }
+  }
+
+  function knobPress() {
+    if (state.splash) return;
+    switch (state.view) {
+      case 'home':
+        openTask();
+        break;
+      case 'task':
+        setView('home');
+        break;
+      case 'dock':
+        openApp(state.dockIndex);
+        break;
+      case 'settings':
+        toggleSetting();
+        break;
+      case 'chat':
+        scrollChat();
+        event('聊天 · 滚到最新');
+        break;
+      case 'snake':
+        if (!snAlive) {
+          startSnake();
+          event('贪吃蛇 · 重新开始');
+        } else if (!snRunning) {
+          snRunning = true;
+          $('#snOver').hidden = true;
+          event('贪吃蛇 · 开始');
+        }
+        break;
+    }
+  }
+
+  function knobLong() {
+    if (state.splash) return;
+    if (state.view === 'home') {
+      setView('dock');
+    } else if (state.view === 'dock') {
+      setView('home');
+    } else {
+      setView('dock');
+    }
+  }
+
+  /* keys (physical buttons) */
+  $$('.keycap').forEach(function (btn) {
+    var n = parseInt(btn.getAttribute('data-key'), 10);
+    btn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      btn.classList.add('pressed');
+      if (state.view === 'chat' && n === 5) {
+        startTalk();
+      } else {
+        pressKey(n);
+      }
+    });
+    var up = function () {
+      btn.classList.remove('pressed');
+      if (state.view === 'chat' && n === 5) endTalk();
+    };
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointerleave', up);
+    btn.addEventListener('pointercancel', up);
+  });
+
+  /* knob */
+  var knob = $('#knob');
+  var holdTimer = 0, holdFired = false, knobDown = false;
+
+  knob.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    knobDown = true;
+    holdFired = false;
+    knob.classList.add('holding');
+    knob.setPointerCapture(e.pointerId);
+    holdTimer = setTimeout(function () {
+      holdFired = true;
+      knob.classList.remove('holding');
+      knobLong();
+    }, 600);
+  });
+  var knobUp = function () {
+    if (!knobDown) return;
+    knobDown = false;
+    clearTimeout(holdTimer);
+    knob.classList.remove('holding');
+    if (!holdFired) knobPress();
+  };
+  knob.addEventListener('pointerup', knobUp);
+  knob.addEventListener('pointercancel', knobUp);
+  knob.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    rotary(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+
+  /* jump buttons */
+  $$('#jump button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.getAttribute('data-go') === 'task') openTask();
+      else setView(b.getAttribute('data-go'));
+    });
+  });
+  $('#toChatBtn').addEventListener('click', function () { setView('chat'); });
+  $('#replayBtn').addEventListener('click', function () { replaySplash(true); });
+
+  /* side controls */
+  var BATS = [86, 45, 18];
+  var batIdx = 0;
+  $('#batBtn').addEventListener('click', function () {
+    batIdx = (batIdx + 1) % BATS.length;
+    state.battery = BATS[batIdx];
+    $('#batBtn').textContent = '电量 ' + state.battery + '%';
+    renderStatus();
+    event('状态栏 · 电量 ' + state.battery + '%');
+  });
+  $('#chgBtn').addEventListener('click', function () {
+    state.charging = !state.charging;
+    $('#chgBtn').textContent = state.charging ? '充电中' : '未充电';
+    renderStatus();
+    event('状态栏 · ' + (state.charging ? '充电中，绿色闪电' : '未充电，闪电熄灭'));
+  });
+
+  $('#taskBtn').addEventListener('click', function () {
+    var running = TASKS.filter(function (t) { return t.state === 'running'; })[0];
+    if (running) {
+      running.state = 'done';
+      running.unread = true;
+      running.time = '刚刚';
+      running.progress = 100;
+      event('任务完成 · ' + running.name + ' · 主页亮起绿点');
+    } else {
+      TASKS[0].state = 'running';
+      TASKS[0].unread = false;
+      TASKS[0].progress = 20;
+      TASKS[0].time = '';
+      event('重新开始 · ' + TASKS[0].name);
+    }
+    renderTasks();
+    if (state.view === 'task' && state.currentTask === running) renderTaskDetail(running);
+  });
+
+  /* keyboard */
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var k = e.key;
+    if (k >= '1' && k <= '6') {
+      e.preventDefault();
+      if (e.repeat) return;
+      var n = parseInt(k, 10);
+      if (state.view === 'chat' && n === 5) startTalk();
+      else pressKey(n);
+    } else if (k === 'q' || k === 'Q') {
+      e.preventDefault(); rotary(-1);
+    } else if (k === 'e' || k === 'E') {
+      e.preventDefault(); rotary(1);
+    } else if (k === ' ' || k === 'Enter') {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (k === ' ' && e.shiftKey) { knobLong(); return; }
+      knobPress();
+    }
+  });
+  document.addEventListener('keyup', function (e) {
+    if (e.key === '5' && state.view === 'chat') endTalk();
+  });
+
+  /* splash */
+  function replaySplash(manual) {
+    state.splash = true;
+    var sp = $('#splash');
+    sp.classList.remove('hide');
+    sp.style.display = 'flex';
+    void sp.offsetWidth;
+    var bar = sp.querySelector('.splash-bar i');
+    bar.style.animation = 'none';
+    void bar.offsetWidth;
+    bar.style.animation = '';
+    setTimeout(function () {
+      sp.classList.add('hide');
+      state.splash = false;
+      setTimeout(function () { sp.style.display = 'none'; }, 500);
+    }, 1900);
+    if (manual) event('重播开机动画');
+  }
+
+  /* fit device to column */
+  function fit() {
+    var col = document.querySelector('.stage');
+    var w = col.clientWidth;
+    var s = Math.min(2, Math.max(.92, (w - 6) / 338));
+    document.documentElement.style.setProperty('--s', s.toFixed(3));
+  }
+  window.addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.querySelector('.stage'));
+  fit();
+
+  /* init */
+  renderStatus();
+  renderTasks();
+  renderDock();
+  renderSettings();
+  drawSnake();
+  replaySplash();
+  setTimeout(function () { $('#chatList').scrollTop = $('#chatList').scrollHeight; }, 50);
+})();
+</script>
