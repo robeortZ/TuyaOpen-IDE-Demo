@@ -1,0 +1,2525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TuyaOpen AI Chat Bot (320×480) 交互原型 v2</title>
+<style>
+  :root {
+    --bg-app: #0f172a;
+    --panel-bg: #1e293b;
+    --panel-border: #334155;
+    --text-light: #f1f5f9;
+    --text-muted: #94a3b8;
+    --wx-green: #4caf50;
+    --wx-bg: #f0f0f0;
+    --orange-1: #ff8c38;
+    --orange-2: #ff622e;
+    --pomodoro: #ff5a5f;
+    --pomodoro-break: #10b981;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 20%, #1e293b 0%, #0f172a 60%, #020617 100%);
+    color: var(--text-light);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px;
+    gap: 16px;
+  }
+
+  header.page-header {
+    width: 100%;
+    max-width: 1140px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 18px;
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    backdrop-filter: blur(10px);
+  }
+
+  .header-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .header-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(255, 140, 56, 0.2);
+    color: #fdba74;
+    border: 1px solid rgba(255, 140, 56, 0.4);
+  }
+
+  .header-sub { font-size: 12px; color: var(--text-muted); }
+
+  .workspace {
+    width: 100%;
+    max-width: 1140px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 920px) {
+    .workspace { grid-template-columns: 1fr; justify-items: center; }
+  }
+
+  /* ================= DEVICE SHELL ================= */
+  .device-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .device-bezel {
+    padding: 16px;
+    background: linear-gradient(145deg, #27272a, #18181b);
+    border-radius: 26px;
+    box-shadow:
+      0 25px 60px rgba(0, 0, 0, 0.6),
+      inset 0 1px 1px rgba(255, 255, 255, 0.15),
+      0 0 0 1px #3f3f46;
+    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .device-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .device-meta .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+  }
+
+  .screen-viewport {
+    width: 320px;
+    height: 480px;
+    background: #f4f5f7;
+    color: #111827;
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+    transition: width 0.35s ease, height 0.35s ease;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .screen-viewport.landscape {
+    width: 480px;
+    height: 320px;
+  }
+
+  .screen-viewport.rot-180 {
+    transform: rotate(180deg);
+  }
+
+  .brightness-overlay {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+    transition: opacity 0.12s ease;
+  }
+
+  /* ================= TOP STATUS BAR (36px) ================= */
+  .status-bar {
+    height: 36px;
+    min-height: 36px;
+    background: var(--wx-green);
+    color: #0b2e13;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    position: relative;
+    z-index: 25;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+
+  .status-bar.home-theme {
+    background: #172554;
+    color: #e2e8f0;
+  }
+
+  .status-bar.light-theme {
+    background: #ffffff;
+    color: #1e293b;
+    border-bottom: 1px solid #eef0f4;
+  }
+
+  .sb-left { display: flex; align-items: center; gap: 5px; min-width: 56px; }
+  .sb-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .sb-notification {
+    display: none;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sb-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 56px;
+    justify-content: flex-end;
+  }
+  .sb-bt-dot {
+    display: none;
+    font-size: 11px;
+    background: rgba(255,255,255,0.25);
+    padding: 1px 5px;
+    border-radius: 6px;
+  }
+  .sb-bt-dot.connected { display: inline-flex; }
+
+  /* ================= SCREEN BODY ================= */
+  .screen-body {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ================= FLOATING BUTTONS ================= */
+  .fab {
+    position: absolute;
+    bottom: 16px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 45;
+    transition: transform 0.15s ease;
+    color: #0f172a;
+    font-size: 18px;
+    backdrop-filter: blur(8px);
+  }
+  .fab:active { transform: scale(0.92); }
+  .fab-left { left: 16px; }
+  .fab-right { right: 16px; font-size: 22px; }
+
+  .fab-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #ff622e;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .fab-badge.show { display: flex; }
+
+  /* Right "+" Popup Menu */
+  .popup-menu {
+    position: absolute;
+    bottom: 62px;
+    right: 16px;
+    width: 136px;
+    background: #ffffff;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    padding: 4px;
+    z-index: 50;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .popup-menu.open { display: flex; }
+  .popup-item {
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #1f2937;
+    cursor: pointer;
+  }
+  .popup-item:hover { background: #f3f4f6; }
+
+  /* ================= PAGES SYSTEM ================= */
+  .page {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    animation: fadePage 0.18s ease;
+  }
+  .page.active { display: flex; }
+
+  @keyframes fadePage {
+    from { opacity: 0; transform: scale(0.985); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* ================= 1. HOME PAGE (BEAUTIFUL DASHBOARD) ================= */
+  .page-home {
+    background: linear-gradient(165deg, #172554 0%, #1e3a8a 42%, #0f172a 100%);
+    color: #ffffff;
+    padding: 12px 14px 66px;
+    gap: 11px;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .page-home::-webkit-scrollbar { display: none; }
+
+  .screen-viewport.landscape .home-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 10px;
+    align-items: start;
+  }
+
+  .home-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .home-clock-card {
+    padding: 6px 4px 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .home-time-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .home-time-big {
+    font-size: 52px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #ffffff 20%, #bfdbfe 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .screen-viewport.landscape .home-time-big {
+    font-size: 44px;
+  }
+
+  .home-sec {
+    font-size: 16px;
+    font-weight: 600;
+    color: #93c5fd;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .home-date-row {
+    font-size: 13px;
+    color: #cbd5e1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .home-weather-card {
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(37, 99, 235, 0.26));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    transition: transform 0.15s;
+  }
+  .home-weather-card:active { transform: scale(0.98); }
+
+  .hw-left { display: flex; align-items: center; gap: 10px; }
+  .hw-icon { font-size: 34px; line-height: 1; }
+  .hw-temp { font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .hw-city { font-size: 11.5px; color: #dbeafe; margin-top: 2px; }
+  .hw-right { text-align: right; font-size: 11.5px; color: #e0f2fe; line-height: 1.5; }
+
+  /* Home To-Do Quick Entry Card (Soft Warm Yellow-Orange) */
+  .home-todo-card {
+    background: linear-gradient(135deg, #fef08a 0%, #fdba74 100%);
+    border-radius: 16px;
+    padding: 12px 14px;
+    color: #7c2d12;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(251, 191, 36, 0.24);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    transition: transform 0.15s;
+  }
+  .home-todo-card:active { transform: scale(0.98); }
+
+  .ht-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  .ht-count {
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.55);
+    color: #9a3412;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
+  .ht-next-task {
+    background: rgba(255, 255, 255, 0.48);
+    border-radius: 10px;
+    padding: 7px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #7c2d12;
+  }
+
+  .ht-next-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .ht-next-time {
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.65);
+    color: #c2410c;
+    padding: 2px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+
+  .ht-bar-bg {
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(154, 52, 18, 0.16);
+    overflow: hidden;
+  }
+  .ht-bar-fill {
+    height: 100%;
+    background: #ea580c;
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+
+  .home-quick-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .home-pill-btn {
+    background: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 13px;
+    padding: 10px 12px;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .home-pill-btn:active { background: rgba(255, 255, 255, 0.18); }
+
+  /* ================= 2. APP LAUNCHER GRID (IMAGE 2 STYLE) ================= */
+  .page-launcher {
+    background: linear-gradient(180deg, #f8fafc 0%, #eef2f6 100%);
+    padding: 16px 14px 18px;
+    justify-content: space-between;
+  }
+
+  .launcher-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px 10px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .launcher-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .launcher-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-content: start;
+    gap: 18px 12px;
+    padding: 18px 4px;
+    overflow-y: auto;
+  }
+
+  .screen-viewport.landscape .launcher-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px 10px;
+    padding: 12px 4px;
+  }
+
+  .app-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .app-tile:active .app-squircle {
+    transform: scale(0.91);
+  }
+
+  .app-squircle {
+    width: 64px;
+    height: 64px;
+    border-radius: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+    transition: transform 0.14s ease;
+    position: relative;
+  }
+
+  .screen-viewport.landscape .app-squircle {
+    width: 56px;
+    height: 56px;
+    border-radius: 15px;
+    font-size: 26px;
+  }
+
+  .app-tile-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
+  }
+  .app-tile-badge.show { display: flex; }
+
+  .app-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #1e293b;
+    text-align: center;
+  }
+
+  .sq-home     { background: linear-gradient(145deg, #3b82f6, #1d4ed8); color: #fff; }
+  .sq-chat     { background: linear-gradient(145deg, #22c55e, #16a34a); color: #fff; }
+  .sq-todo     { background: linear-gradient(145deg, #fde68a, #fb923c); color: #7c2d12; }
+  .sq-pomo     { background: linear-gradient(145deg, #fb7185, #e11d48); color: #fff; }
+  .sq-weather  { background: linear-gradient(145deg, #38bdf8, #0284c7); color: #fff; }
+  .sq-settings { background: linear-gradient(145deg, #94a3b8, #475569); color: #fff; }
+
+  /* ================= 3. CHAT PAGE (WECHAT APP) ================= */
+  .page-chat {
+    background: var(--wx-bg);
+  }
+
+  .chat-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 10px 70px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scrollbar-width: none;
+  }
+  .chat-content::-webkit-scrollbar { display: none; }
+
+  .msg-row { display: flex; align-items: flex-start; gap: 8px; }
+  .msg-row.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+  }
+  .avatar.ai { background: linear-gradient(135deg, #2563eb, #06b6d4); color: #fff; }
+  .avatar.user { background: #9e9e9e; color: #fff; }
+
+  .bubble {
+    max-width: 75%;
+    padding: 9px 12px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    word-break: break-word;
+  }
+  .bubble.ai { background: #fff; color: #1f2937; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+  .bubble.ai.reminder { background: #fff7ed; border: 1px solid #fb923c; color: #9a3412; }
+  .bubble.user { background: var(--wx-green); color: #fff; box-shadow: 0 2px 6px rgba(76,175,80,0.28); }
+  .bubble-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-bottom: 4px;
+    background: #ffedd5;
+    color: #c2410c;
+  }
+
+  /* ================= COMMON SUB-HEADER ================= */
+  .sub-header {
+    height: 42px;
+    min-height: 42px;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .btn-back {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: none;
+    background: #f1f5f9;
+    color: #0f172a;
+    font-size: 15px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .sub-title { font-size: 14.5px; font-weight: 700; color: #0f172a; flex: 1; }
+  .sub-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scrollbar-width: none;
+  }
+  .sub-body::-webkit-scrollbar { display: none; }
+
+  /* ================= 4. TODO PAGE (SOFT WARM YELLOW-ORANGE STYLE) ================= */
+  .page-todo {
+    background: #fffdf4;
+    padding: 10px;
+    gap: 0;
+  }
+
+  .todo-card-shell {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 8px 22px rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(253, 186, 116, 0.4);
+  }
+
+  .todo-hero {
+    background: linear-gradient(135deg, #fef08a 0%, #fdba74 100%);
+    color: #7c2d12;
+    padding: 12px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .todo-hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .todo-hero-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #7c2d12;
+  }
+
+  .todo-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .todo-hero-btn {
+    border: none;
+    background: rgba(255, 255, 255, 0.58);
+    color: #9a3412;
+    border-radius: 7px;
+    padding: 3px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .todo-hero-sub {
+    font-size: 11.5px;
+    color: #9a3412;
+    opacity: 0.9;
+  }
+
+  .todo-progress-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-top: 2px;
+    color: #9a3412;
+    font-weight: 600;
+  }
+
+  .todo-progress-track {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(154, 52, 18, 0.15);
+    overflow: hidden;
+    margin-top: 2px;
+  }
+
+  .todo-progress-fill {
+    height: 100%;
+    background: #f97316;
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+
+  .todo-list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    background: #ffffff;
+    scrollbar-width: none;
+  }
+  .todo-list-scroll::-webkit-scrollbar { display: none; }
+
+  .todo-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    border-bottom: 1px solid #f7f3eb;
+    transition: background 0.15s;
+  }
+  .todo-row.due { background: #fffbeb; }
+
+  .todo-circle {
+    width: 21px;
+    height: 21px;
+    min-width: 21px;
+    border-radius: 50%;
+    border: 2px solid #f59e0b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: #fff;
+    transition: all 0.15s;
+  }
+  .todo-row.done .todo-circle {
+    background: #fb923c;
+    border-color: #fb923c;
+  }
+
+  .todo-title-wrap {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .todo-title-text {
+    display: inline-block;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #292524;
+  }
+  .todo-row.done .todo-title-text {
+    color: #a8a29e;
+    text-decoration: line-through;
+  }
+  .todo-title-text.marquee {
+    padding-left: 100%;
+    animation: marqueeScroll 8.5s linear infinite;
+  }
+  @keyframes marqueeScroll {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-100%); }
+  }
+
+  .todo-time-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 7px;
+    background: #fef3c7;
+    color: #c2410c;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .todo-row.done .todo-time-pill {
+    background: #f1f5f9;
+    color: #94a3b8;
+  }
+
+  .todo-footer {
+    padding: 8px 12px;
+    background: #fffdf5;
+    border-top: 1px solid #f7f3eb;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #78716c;
+    gap: 6px;
+  }
+
+  .todo-foot-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .todo-link-btn {
+    border: none;
+    background: none;
+    color: #d97706;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  /* ================= 5. POMODORO PAGE (WITH SLIDABLE DURATION) ================= */
+  .page-pomo {
+    background: linear-gradient(180deg, #fff5f5 0%, #ffffff 100%);
+  }
+  .page-pomo.break-mode {
+    background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
+  }
+
+  .pomo-layout {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px 12px;
+  }
+
+  .screen-viewport.landscape .pomo-layout {
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 6px 16px;
+  }
+
+  .pomo-tabs {
+    display: flex;
+    gap: 5px;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 999px;
+  }
+
+  .pomo-tab {
+    border: none;
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    cursor: pointer;
+  }
+  .pomo-tab.active { background: var(--pomodoro); color: #fff; }
+  .page-pomo.break-mode .pomo-tab.active { background: var(--pomodoro-break); }
+
+  .pomo-ring-wrap {
+    position: relative;
+    width: 168px;
+    height: 168px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .screen-viewport.landscape .pomo-ring-wrap { width: 156px; height: 156px; }
+
+  .pomo-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .pomo-track { fill: none; stroke: #f1f5f9; stroke-width: 10; }
+  .pomo-progress {
+    fill: none;
+    stroke: var(--pomodoro);
+    stroke-width: 10;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear, stroke 0.25s ease;
+  }
+  .page-pomo.break-mode .pomo-progress { stroke: var(--pomodoro-break); }
+
+  .pomo-center {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .pomo-time {
+    font-size: 36px;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -1px;
+  }
+  .pomo-state-lbl { font-size: 11px; color: #64748b; font-weight: 500; }
+
+  /* Slidable Duration Adjuster */
+  .pomo-slider-box {
+    width: 100%;
+    max-width: 240px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .pomo-slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #475569;
+    font-weight: 600;
+  }
+  input[type="range"].pomo-slider {
+    width: 100%;
+    accent-color: var(--pomodoro);
+    cursor: pointer;
+    margin: 0;
+  }
+  .page-pomo.break-mode input[type="range"].pomo-slider {
+    accent-color: var(--pomodoro-break);
+  }
+
+  .pomo-btn-row { display: flex; align-items: center; gap: 14px; }
+  .pomo-btn-main {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: none;
+    background: var(--pomodoro);
+    color: #fff;
+    font-size: 18px;
+    box-shadow: 0 6px 14px rgba(255, 90, 95, 0.35);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .page-pomo.break-mode .pomo-btn-main {
+    background: var(--pomodoro-break);
+    box-shadow: 0 6px 14px rgba(16, 185, 129, 0.35);
+  }
+  .pomo-btn-sec {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #475569;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ================= 6. WEATHER PAGE ================= */
+  .page-weather {
+    background: linear-gradient(160deg, #1d4ed8 0%, #0ea5e9 55%, #38bdf8 100%);
+    color: #ffffff;
+  }
+  .page-weather .sub-header {
+    background: rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .page-weather .sub-title { color: #fff; }
+  .page-weather .btn-back { background: rgba(255,255,255,0.2); color: #fff; }
+  .weather-hero { display: flex; flex-direction: column; align-items: center; padding: 6px 0; }
+  .weather-main-row { display: flex; align-items: center; gap: 10px; }
+  .weather-icon-lg { font-size: 44px; }
+  .weather-temp { font-size: 44px; font-weight: 700; letter-spacing: -2px; }
+  .weather-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .w-metric { background: rgba(255,255,255,0.16); border-radius: 10px; padding: 7px 6px; text-align: center; }
+  .wm-label { font-size: 10.5px; opacity: 0.85; }
+  .wm-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .weather-forecast { background: rgba(255,255,255,0.15); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 7px; }
+  .wf-row { display: flex; justify-content: space-between; font-size: 12.5px; }
+  .screen-viewport.landscape .weather-body-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 10px; align-items: center; }
+
+  /* ================= 7. SETTINGS, BT, ABOUT ================= */
+  .page-settings, .page-bt, .page-about { background: #f4f5f7; }
+
+  .card {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 10px 12px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
+    gap: 8px;
+  }
+  .setting-row + .setting-row { border-top: 1px solid #f1f5f9; padding-top: 8px; }
+  .setting-label { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: #1f2937; }
+  .setting-val { font-size: 12px; color: #64748b; font-variant-numeric: tabular-nums; }
+  input[type="range"].lv-slider { width: 100%; accent-color: var(--wx-green); cursor: pointer; }
+
+  .seg-group { display: flex; background: #f1f5f9; border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    padding: 4px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+  }
+  .seg-btn.active { background: #fff; color: #15803d; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+
+  .nav-row { cursor: pointer; border-radius: 7px; }
+  .danger-btn {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 10px;
+    background: #fee2e2;
+    color: #dc2626;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .bt-device {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+  }
+  .bt-dev-name { font-size: 13px; font-weight: 600; color: #0f172a; display: block; }
+  .bt-dev-mac { font-size: 10.5px; color: #64748b; font-family: monospace; }
+  .mini-btn { border: none; border-radius: 7px; padding: 5px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+  .mini-btn.primary { background: #2563eb; color: #fff; }
+  .mini-btn.connected { background: #dcfce7; color: #15803d; }
+  .mini-btn.outline { background: #f1f5f9; color: #334155; }
+
+  .about-kv { display: flex; justify-content: space-between; font-size: 12.5px; padding: 5px 0; }
+  .about-kv + .about-kv { border-top: 1px solid #f1f5f9; }
+  .about-k { color: #64748b; }
+  .about-v { color: #0f172a; font-weight: 600; font-family: monospace; }
+
+  /* ================= 8. SCREENSAVER CLOCK OVERLAY ================= */
+  .screensaver {
+    position: absolute;
+    inset: 0;
+    z-index: 120;
+    background: radial-gradient(circle at 50% 35%, #1e293b 0%, #020617 75%);
+    color: #f8fafc;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    animation: fadeInSS 0.45s ease;
+  }
+  .screensaver.active { display: flex; }
+
+  @keyframes fadeInSS {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .ss-time {
+    font-size: 68px;
+    font-weight: 700;
+    letter-spacing: -2px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: #f8fafc;
+    text-shadow: 0 0 28px rgba(56, 189, 248, 0.35);
+  }
+  .ss-sec {
+    font-size: 16px;
+    color: #38bdf8;
+    letter-spacing: 3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ss-date {
+    font-size: 14px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .ss-mini-bar {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12.5px;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.06);
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .ss-hint {
+    position: absolute;
+    bottom: 18px;
+    font-size: 11px;
+    color: #475569;
+  }
+
+  /* ================= SCREEN MODAL ================= */
+  .screen-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    z-index: 150;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .screen-modal-backdrop.open { display: flex; }
+  .screen-modal {
+    width: 100%;
+    max-width: 260px;
+    background: #fff;
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+  }
+  .modal-icon { font-size: 28px; }
+  .modal-title { font-size: 15px; font-weight: 700; color: #0f172a; }
+  .modal-desc { font-size: 12.5px; color: #475569; line-height: 1.45; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .modal-actions button { flex: 1; padding: 8px; border-radius: 8px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-cancel { background: #f1f5f9; color: #334155; }
+  .btn-confirm { background: #ef4444; color: #fff; }
+  .btn-ok { background: #ff622e; color: #fff; }
+
+  /* ================= RIGHT SIMULATOR COLUMN ================= */
+  .sim-column { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+  .sim-card {
+    background: rgba(30, 41, 59, 0.85);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .sim-card h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sim-hint { font-size: 12px; color: var(--text-muted); margin: 0; line-height: 1.45; }
+  .chip-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip-btn {
+    border: 1px solid #475569;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .chip-btn:hover { border-color: #38bdf8; background: #1e293b; }
+  .chip-btn.amber { border-color: rgba(251, 146, 60, 0.55); color: #fed7aa; }
+  .chip-btn.purple { border-color: rgba(192, 132, 252, 0.55); color: #e9d5ff; }
+  .input-row { display: flex; gap: 8px; }
+  .sim-input {
+    flex: 1;
+    background: #020617;
+    border: 1px solid #334155;
+    color: #f8fafc;
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 12.5px;
+    outline: none;
+  }
+  .sim-send {
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .terminal {
+    background: #020617;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+    height: 138px;
+    overflow-y: auto;
+    color: #cbd5e1;
+    user-select: text;
+  }
+  .term-line.cmd { color: #38bdf8; }
+  .term-line.ok { color: #4ade80; }
+  .term-line.warn { color: #fbbf24; }
+  .term-line.mcp { color: #c084fc; }
+</style>
+</head>
+<body>
+
+<header class="page-header">
+  <div class="header-title">
+    <strong style="font-size:16px;">TuyaOpen AI Chat Bot 交互原型 v2</strong>
+    <span class="header-badge">主页仪表盘 + App方格菜单</span>
+    <span class="header-badge" style="background:rgba(56,189,248,0.2);color:#7dd3fc;border-color:rgba(56,189,248,0.4);">暖阳待办 · 滑块番茄钟 · 屏保时钟</span>
+  </div>
+  <div class="header-sub">左下角 ☰ 打开 App 方格菜单 · 旋转支持 0°/90°/180° · 非番茄钟界面超时自动进入屏保时钟</div>
+</header>
+
+<main class="workspace">
+  <!-- LEFT: 320x480 DEVICE SIMULATOR -->
+  <section class="device-stage">
+    <div class="device-bezel">
+      <div class="screen-viewport" id="screen">
+        <div class="brightness-overlay" id="brightnessOverlay"></div>
+
+        <!-- TOP STATUS BAR -->
+        <div class="status-bar home-theme" id="statusBar">
+          <div class="sb-left"><span id="sbMode">唤醒</span></div>
+          <div class="sb-center">
+            <span id="sbEmotion">😊</span>
+            <span id="sbStatus">待命</span>
+            <span class="sb-notification" id="sbNotif"></span>
+          </div>
+          <div class="sb-right">
+            <span class="sb-bt-dot" id="sbBtBadge">🎧</span>
+            <span>📶</span>
+          </div>
+        </div>
+
+        <!-- BODY -->
+        <div class="screen-body" id="screenBody">
+
+          <!-- ==================== PAGE 1: HOME DASHBOARD ==================== -->
+          <div class="page page-home active" id="pageHome">
+            <div class="home-grid">
+              <div>
+                <div class="home-clock-card">
+                  <div class="home-time-row">
+                    <span class="home-time-big" id="homeTime">11:25</span>
+                    <span class="home-sec" id="homeSec">00</span>
+                  </div>
+                  <div class="home-date-row">
+                    <span id="homeDate">12月15日</span>
+                    <span>·</span>
+                    <span id="homeWeek">星期二</span>
+                  </div>
+                </div>
+
+                <!-- Weather Widget -->
+                <div class="home-weather-card" style="margin-top:10px;" data-nav="pageWeather">
+                  <div class="hw-left">
+                    <span class="hw-icon" id="hwIcon">⛅</span>
+                    <div>
+                      <div class="hw-temp" id="hwTemp">18°</div>
+                      <div class="hw-city" id="hwCity">杭州 · 多云转晴</div>
+                    </div>
+                  </div>
+                  <div class="hw-right">
+                    <div>11° / 20°</div>
+                    <div data-i18n="hw_aqi">空气 优 32</div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <!-- To-Do Quick Entry Card -->
+                <div class="home-todo-card" data-nav="pageTodo">
+                  <div class="ht-top">
+                    <span>☀️ <span data-i18n="todo_title">今日待办</span></span>
+                    <span class="ht-count" id="homeTodoStat">待完成 2 项</span>
+                  </div>
+                  <div class="ht-next-task">
+                    <span class="ht-next-title" id="homeNextTodo">整理产品海报终稿</span>
+                    <span class="ht-next-time" id="homeNextTime">12月15日 18:00</span>
+                  </div>
+                  <div class="ht-bar-bg">
+                    <div class="ht-bar-fill" id="homeTodoBar" style="width:33%;"></div>
+                  </div>
+                </div>
+
+                <!-- Quick App Shortcuts -->
+                <div class="home-quick-row">
+                  <div class="home-pill-btn" data-nav="pageChat">
+                    <span>💬</span><span data-i18n="app_chat">AI 聊天</span>
+                  </div>
+                  <div class="home-pill-btn" data-nav="pagePomodoro">
+                    <span>🍅</span><span data-i18n="app_pomo">番茄时钟</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== PAGE 2: APP LAUNCHER GRID (IMAGE 2) ==================== -->
+          <div class="page page-launcher" id="pageLauncher">
+            <div class="launcher-head">
+              <span class="launcher-title" data-i18n="launcher_title">应用菜单</span>
+              <button class="btn-back" id="btnCloseLauncher" title="返回">✕</button>
+            </div>
+            <div class="launcher-grid">
+              <div class="app-tile" data-nav="pageHome">
+                <div class="app-squircle sq-home">🏠</div>
+                <span class="app-label" data-i18n="app_home">主页</span>
+              </div>
+              <div class="app-tile" data-nav="pageChat">
+                <div class="app-squircle sq-chat">💬</div>
+                <span class="app-label" data-i18n="app_chat">AI 聊天</span>
+              </div>
+              <div class="app-tile" data-nav="pageTodo">
+                <div class="app-squircle sq-todo">
+                  📝
+                  <span class="app-tile-badge" id="tileTodoBadge">2</span>
+                </div>
+                <span class="app-label" data-i18n="app_todo">今日待办</span>
+              </div>
+              <div class="app-tile" data-nav="pagePomodoro">
+                <div class="app-squircle sq-pomo">🍅</div>
+                <span class="app-label" data-i18n="app_pomo">番茄时钟</span>
+              </div>
+              <div class="app-tile" data-nav="pageWeather">
+                <div class="app-squircle sq-weather">⛅</div>
+                <span class="app-label" data-i18n="app_weather">天气</span>
+              </div>
+              <div class="app-tile" data-nav="pageSettings">
+                <div class="app-squircle sq-settings">⚙️</div>
+                <span class="app-label" data-i18n="app_settings">系统设置</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== PAGE 3: AI CHAT APP ==================== -->
+          <div class="page page-chat" id="pageChat">
+            <div class="chat-content" id="chatContent"></div>
+            <!-- Existing Bottom-Right "+" FAB only on Chat Page -->
+            <div class="fab fab-right" id="plusFab" title="更多">+</div>
+            <div class="popup-menu" id="rightPopup">
+              <div class="popup-item" id="openBtFromPlus"><span>🔊</span><span data-i18n="menu_bt">蓝牙音箱</span></div>
+              <div class="popup-item" id="plusCameraDemo"><span>📷</span><span data-i18n="menu_camera">拍照识别</span></div>
+              <div class="popup-item" id="plusAlbumDemo"><span>🖼️</span><span data-i18n="menu_album">相册</span></div>
+            </div>
+          </div>
+
+          <!-- ==================== PAGE 4: TODO (IMAGE 1 WARM SUNSHINE) ==================== -->
+          <div class="page page-todo" id="pageTodo">
+            <div class="todo-card-shell">
+              <div class="todo-hero">
+                <div class="todo-hero-top">
+                  <div class="todo-hero-title">
+                    <button class="todo-hero-btn" data-nav="pageLauncher" style="width:28px;height:28px;padding:0;font-size:15px;display:flex;align-items:center;justify-content:center;" title="返回">←</button>
+                    <span>☀️</span>
+                    <span data-i18n="todo_title">今日待办</span>
+                  </div>
+                  <div class="todo-hero-actions">
+                    <button class="todo-hero-btn" id="btnAddQuickTodo">+10s测试</button>
+                  </div>
+                </div>
+                <div class="todo-hero-sub" data-i18n="todo_slogan">暖阳之下，把重要的事一件件完成</div>
+                <div class="todo-progress-row">
+                  <span id="todoProgressTxt">已完成 1 / 3</span>
+                  <span id="todoClockSmall" style="font-family:monospace;">11:25:00</span>
+                </div>
+                <div class="todo-progress-track">
+                  <div class="todo-progress-fill" id="todoProgressBar" style="width:33%;"></div>
+                </div>
+              </div>
+
+              <div class="todo-list-scroll" id="todoList"></div>
+
+              <div class="todo-footer">
+                <span id="todoFooterStat">共 3 项 · 待完成 2 项</span>
+                <div class="todo-foot-actions">
+                  <button class="todo-link-btn" id="btnToggleDone">查看已完成</button>
+                  <button class="todo-link-btn" id="btnClearDone">清除已完成</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== PAGE 5: POMODORO (SLIDABLE TIME) ==================== -->
+          <div class="page page-pomo" id="pagePomodoro">
+            <div class="sub-header">
+              <button class="btn-back" data-nav="pageLauncher">←</button>
+              <div class="sub-title" data-i18n="app_pomo">番茄时钟</div>
+              <button class="mini-btn outline" id="btnTestBeep">🔔</button>
+            </div>
+            <div class="pomo-layout">
+              <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+                <div class="pomo-tabs">
+                  <button class="pomo-tab active" data-pomo="focus" data-i18n="pomo_focus">专注</button>
+                  <button class="pomo-tab" data-pomo="short" data-i18n="pomo_short">休息</button>
+                  <button class="pomo-tab" data-pomo="demo" data-i18n="pomo_demo">5秒演示</button>
+                </div>
+                <div class="pomo-ring-wrap">
+                  <svg class="pomo-svg" viewBox="0 0 180 180">
+                    <circle class="pomo-track" cx="90" cy="90" r="78" />
+                    <circle class="pomo-progress" id="pomoRing" cx="90" cy="90" r="78"
+                            stroke-dasharray="490.08" stroke-dashoffset="0" />
+                  </svg>
+                  <div class="pomo-center">
+                    <div class="pomo-time" id="pomoTime">25:00</div>
+                    <div class="pomo-state-lbl" id="pomoStateLbl">准备专注 · 屏保已禁用</div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:236px;">
+                <!-- Slidable duration adjuster -->
+                <div class="pomo-slider-box">
+                  <div class="pomo-slider-head">
+                    <span data-i18n="pomo_adjust">滑动调节时长</span>
+                    <span id="pomoSliderVal">25 分钟</span>
+                  </div>
+                  <input type="range" class="pomo-slider" id="pomoSlider" min="1" max="60" value="25" />
+                </div>
+
+                <div class="pomo-btn-row">
+                  <button class="pomo-btn-sec" id="pomoReset">↺</button>
+                  <button class="pomo-btn-main" id="pomoToggle">▶</button>
+                  <button class="pomo-btn-sec" id="pomoSkip">⏭</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== PAGE 6: WEATHER ==================== -->
+          <div class="page page-weather" id="pageWeather">
+            <div class="sub-header">
+              <button class="btn-back" data-nav="pageLauncher">←</button>
+              <div class="sub-title" data-i18n="weather_title">实时天气</div>
+              <button class="btn-back" id="btnWeatherRefresh">↻</button>
+            </div>
+            <div class="sub-body weather-body-grid">
+              <div class="weather-hero">
+                <div style="font-size:13.5px;font-weight:600;" id="wCity">📍 杭州 · 西湖区</div>
+                <div class="weather-main-row">
+                  <span class="weather-icon-lg" id="wIcon">⛅</span>
+                  <span class="weather-temp" id="wTemp">18°</span>
+                </div>
+                <div style="font-size:12.5px;opacity:0.9;" id="wDesc">多云转晴 · 11° / 20°</div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:9px;">
+                <div class="weather-metrics">
+                  <div class="w-metric"><div class="wm-label" data-i18n="w_humidity">湿度</div><div class="wm-val">56%</div></div>
+                  <div class="w-metric"><div class="wm-label" data-i18n="w_wind">东北风</div><div class="wm-val">2级</div></div>
+                  <div class="w-metric"><div class="wm-label" data-i18n="w_aqi">空气质量</div><div class="wm-val">优 32</div></div>
+                </div>
+                <div class="weather-forecast">
+                  <div class="wf-row"><span data-i18n="w_today">今天</span><span>⛅</span><span>11° ~ 20°</span></div>
+                  <div class="wf-row"><span data-i18n="w_tmr">明天</span><span>☀️</span><span>12° ~ 22°</span></div>
+                  <div class="wf-row"><span data-i18n="w_day3">后天</span><span>🌧️</span><span>9° ~ 15°</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ==================== PAGE 7: SETTINGS ==================== -->
+          <div class="page page-settings" id="pageSettings">
+            <div class="sub-header">
+              <button class="btn-back" data-nav="pageLauncher">←</button>
+              <div class="sub-title" data-i18n="app_settings">系统设置</div>
+            </div>
+            <div class="sub-body">
+              <div class="card">
+                <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:4px;">
+                  <div style="display:flex;justify-content:space-between;">
+                    <span class="setting-label">☀️ <span data-i18n="set_brightness">屏幕亮度</span></span>
+                    <span class="setting-val" id="brightnessVal">100%</span>
+                  </div>
+                  <input type="range" class="lv-slider" id="brightnessSlider" min="15" max="100" value="100" />
+                </div>
+                <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:4px;">
+                  <div style="display:flex;justify-content:space-between;">
+                    <span class="setting-label">🔊 <span data-i18n="set_volume">音量大小</span></span>
+                    <span class="setting-val" id="volumeVal">80%</span>
+                  </div>
+                  <input type="range" class="lv-slider" id="volumeSlider" min="0" max="100" value="80" />
+                </div>
+              </div>
+
+              <div class="card">
+                <!-- Rotation: 0 / 90 / 180 only -->
+                <div class="setting-row">
+                  <span class="setting-label">🔄 <span data-i18n="set_rotation">屏幕旋转</span></span>
+                  <div class="seg-group" id="rotationSeg">
+                    <button class="seg-btn active" data-rot="0">0°</button>
+                    <button class="seg-btn" data-rot="90">90°</button>
+                    <button class="seg-btn" data-rot="180">180°</button>
+                  </div>
+                </div>
+                <!-- Screensaver Timeout Config -->
+                <div class="setting-row">
+                  <span class="setting-label">🌙 <span data-i18n="set_ss">屏保超时</span></span>
+                  <div class="seg-group" id="ssSeg">
+                    <button class="seg-btn" data-ss="30">30s</button>
+                    <button class="seg-btn active" data-ss="60">1m</button>
+                    <button class="seg-btn" data-ss="180">3m</button>
+                    <button class="seg-btn" data-ss="0" data-i18n="ss_off">关</button>
+                  </div>
+                </div>
+                <div class="setting-row">
+                  <span class="setting-label">🌐 <span data-i18n="set_lang">语言</span></span>
+                  <div class="seg-group" id="langSeg">
+                    <button class="seg-btn active" data-lang="zh">中文</button>
+                    <button class="seg-btn" data-lang="en">EN</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="setting-row nav-row" id="openBtFromSettings">
+                  <span class="setting-label">🎧 <span data-i18n="set_bt">蓝牙音箱配置</span></span>
+                  <span class="setting-val"><span id="setBtSummary">未连接</span> ›</span>
+                </div>
+                <div class="setting-row nav-row" data-nav="pageAbout">
+                  <span class="setting-label">ℹ️ <span data-i18n="set_about">关于设备</span></span>
+                  <span class="setting-val">v1.0.1 ›</span>
+                </div>
+              </div>
+
+              <button class="danger-btn" id="btnDeviceReset" data-i18n="set_reset">恢复出厂设置 / 重新配网</button>
+            </div>
+          </div>
+
+          <!-- ==================== PAGE 8: BT SPEAKER ==================== -->
+          <div class="page page-bt" id="pageBtSpeaker">
+            <div class="sub-header">
+              <button class="btn-back" id="btBackBtn">←</button>
+              <div class="sub-title" data-i18n="set_bt">蓝牙音箱配置</div>
+              <button class="mini-btn outline" id="btnBtScan" data-i18n="bt_scan">扫描</button>
+            </div>
+            <div class="sub-body">
+              <div class="card">
+                <div class="setting-row">
+                  <span class="setting-label" data-i18n="bt_status_lbl">当前状态</span>
+                  <span class="setting-val" id="btStatusText" style="color:#15803d;font-weight:600;">未连接 (本机扬声器)</span>
+                </div>
+              </div>
+              <div class="card" id="btDeviceList"></div>
+            </div>
+          </div>
+
+          <!-- ==================== PAGE 9: ABOUT ==================== -->
+          <div class="page page-about" id="pageAbout">
+            <div class="sub-header">
+              <button class="btn-back" data-nav="pageSettings">←</button>
+              <div class="sub-title" data-i18n="set_about">关于设备</div>
+            </div>
+            <div class="sub-body">
+              <div class="card">
+                <div class="about-kv"><span class="about-k" data-i18n="about_name">项目名称</span><span class="about-v">your-chat-bot</span></div>
+                <div class="about-kv"><span class="about-k" data-i18n="about_ver">固件版本</span><span class="about-v">1.0.1</span></div>
+                <div class="about-kv"><span class="about-k">PID</span><span class="about-v" id="aboutPid">6ahydlndvthdg9nh</span></div>
+                <div class="about-kv"><span class="about-k">UUID</span><span class="about-v">uuid2e8f...9a1c</span></div>
+                <div class="about-kv"><span class="about-k" data-i18n="about_chip">主控平台</span><span class="about-v">Tuya T5AI</span></div>
+                <div class="about-kv"><span class="about-k" data-i18n="about_screen">屏幕规格</span><span class="about-v">3.5" 320×480</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BOTTOM-LEFT MENU FAB (Shown on Home & Chat) -->
+          <div class="fab fab-left" id="menuFab" title="打开应用菜单">
+            ☰
+            <span class="fab-badge" id="fabTodoBadge">2</span>
+          </div>
+
+          <!-- ==================== MODAL ==================== -->
+          <div class="screen-modal-backdrop" id="screenModal">
+            <div class="screen-modal">
+              <div class="modal-icon" id="modalIcon">⚠️</div>
+              <div class="modal-title" id="modalTitle">提示</div>
+              <div class="modal-desc" id="modalDesc">内容</div>
+              <div class="modal-actions" id="modalActions"></div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ==================== FULLSCREEN SCREENSAVER CLOCK OVERLAY ==================== -->
+        <div class="screensaver" id="screensaver">
+          <div class="ss-time" id="ssTime">11:25</div>
+          <div class="ss-date" id="ssDate">2026年12月15日 · 星期二</div>
+          <div class="ss-mini-bar">
+            <span id="ssWeather">⛅ 18°</span>
+          </div>
+          <div class="ss-hint" data-i18n="ss_hint">轻触屏幕任意位置唤醒</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="device-meta">
+      <span class="dot"></span>
+      <span id="metaResolution">320 × 480 (0°)</span>
+      <span>·</span>
+      <span id="metaIdle">屏保倒计时: 60s</span>
+    </div>
+  </section>
+
+  <!-- RIGHT: INTERACTIVE SIMULATOR PANELS -->
+  <section class="sim-column">
+    <div class="sim-card">
+      <h3>
+        <span>🎙️ 语音对话 · 端侧 MCP · 屏保测试</span>
+        <span style="font-size:11px;color:#c084fc;font-weight:500;">On-Device MCP</span>
+      </h3>
+      <p class="sim-hint">体验语音呼出番茄时钟、待办增删改查、1s 时钟到点 AI 文本提醒，以及非番茄时钟界面的屏保时钟。</p>
+      <div class="chip-grid">
+        <button class="chip-btn" data-voice="帮我打开番茄时钟开始专注">🍅 呼出番茄时钟</button>
+        <button class="chip-btn" data-voice="打开5秒演示番茄钟">⏱ 5秒番茄钟演示</button>
+        <button class="chip-btn" data-voice="添加待办 下午3点准备项目周报和硬件评审PPT 15:00">➕ 语音添加长待办</button>
+        <button class="chip-btn" data-voice="帮我查一下今天有哪些待办">📋 语音查询待办</button>
+        <button class="chip-btn" data-voice="把海报标记为已完成">✅ 语音完成待办</button>
+        <button class="chip-btn" data-voice="删除评审材料这个待办">🗑️ 语音删除待办</button>
+        <button class="chip-btn amber" id="btnTriggerDueNow">⏰ 模拟待办到点 AI 提醒</button>
+        <button class="chip-btn purple" id="btnTriggerSSNow">🌙 立即预览屏保时钟</button>
+      </div>
+      <div class="input-row">
+        <input class="sim-input" id="voiceInput" placeholder="输入自然语言，如：添加待办 喝水 14:30 / 打开番茄时钟" />
+        <button class="sim-send" id="voiceSend">发送语音</button>
+      </div>
+      <div class="terminal" id="mcpLog">
+        <div class="term-line mcp">[MCP] Registered: pomodoro.open, todo.add, todo.list, todo.update, todo.delete</div>
+        <div class="term-line ok">[TIMER] 1s todo reminder timer &amp; screensaver idle monitor started.</div>
+      </div>
+    </div>
+
+    <div class="sim-card">
+      <h3>
+        <span>💻 串口 CLI 模拟器（修改 PID 并重置配网）</span>
+        <span style="font-size:11px;color:#38bdf8;font-weight:500;">tal_cli</span>
+      </h3>
+      <div class="chip-grid">
+        <button class="chip-btn" data-cli="help">help</button>
+        <button class="chip-btn" data-cli="pid get">pid get</button>
+        <button class="chip-btn" data-cli="pid set tuya_ai_newpid99">pid set tuya_ai_newpid99</button>
+        <button class="chip-btn" data-cli="pid reset">pid reset</button>
+      </div>
+      <div class="input-row">
+        <input class="sim-input" id="cliInput" placeholder="输入 CLI 命令，如：pid set abcd1234efgh5678" />
+        <button class="sim-send" id="cliSend">执行</button>
+      </div>
+      <div class="terminal" id="cliLog">
+        <div class="term-line ok">TuyaOpen CLI ready. Type 'help' or 'pid get'.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  /* ================= I18N ================= */
+  const I18N = {
+    zh: {
+      mode: '唤醒', status_idle: '待命',
+      launcher_title: '应用菜单',
+      app_home: '主页', app_chat: 'AI 聊天', app_todo: '今日待办',
+      app_pomo: '番茄时钟', app_weather: '天气', app_settings: '系统设置',
+      menu_bt: '蓝牙音箱', menu_camera: '拍照识别', menu_album: '相册',
+      hw_aqi: '空气 优 32',
+      todo_title: '今日待办', todo_slogan: '暖阳之下，把重要的事一件件完成',
+      pomo_focus: '专注', pomo_short: '休息', pomo_demo: '5秒演示', pomo_adjust: '滑动调节时长',
+      weather_title: '实时天气', w_humidity: '湿度', w_wind: '东北风', w_aqi: '空气质量',
+      w_today: '今天', w_tmr: '明天', w_day3: '后天',
+      set_brightness: '屏幕亮度', set_volume: '音量大小', set_rotation: '屏幕旋转',
+      set_ss: '屏保超时', ss_off: '关', set_lang: '语言', set_bt: '蓝牙音箱配置',
+      set_about: '关于设备', set_reset: '恢复出厂设置 / 重新配网',
+      bt_scan: '扫描', bt_status_lbl: '当前状态', bt_disconnected: '未连接 (本机扬声器)',
+      bt_connected_prefix: '已连接: ', bt_connect: '连接', bt_disconnect: '断开',
+      about_name: '项目名称', about_ver: '固件版本', about_chip: '主控平台', about_screen: '屏幕规格',
+      ss_hint: '轻触屏幕任意位置唤醒',
+      reset_title: '确认重置设备？', reset_desc: '将清除 Wi-Fi 与绑定信息并重启进入重新配网模式。',
+      cancel: '取消', confirm: '确认重置', ok: '知道了'
+    },
+    en: {
+      mode: 'Wake', status_idle: 'Standby',
+      launcher_title: 'Apps',
+      app_home: 'Home', app_chat: 'AI Chat', app_todo: 'To-Do',
+      app_pomo: 'Pomodoro', app_weather: 'Weather', app_settings: 'Settings',
+      menu_bt: 'BT Speaker', menu_camera: 'Camera', menu_album: 'Album',
+      hw_aqi: 'AQI Good 32',
+      todo_title: "Today's To-Do", todo_slogan: 'Finish what matters, one by one',
+      pomo_focus: 'Focus', pomo_short: 'Break', pomo_demo: '5s Demo', pomo_adjust: 'Slide duration',
+      weather_title: 'Weather', w_humidity: 'Humidity', w_wind: 'Wind', w_aqi: 'AQI',
+      w_today: 'Today', w_tmr: 'Tomorrow', w_day3: 'Day 3',
+      set_brightness: 'Brightness', set_volume: 'Volume', set_rotation: 'Rotation',
+      set_ss: 'Screensaver', ss_off: 'Off', set_lang: 'Language', set_bt: 'BT Speaker',
+      set_about: 'About', set_reset: 'Factory Reset / Re-pair',
+      bt_scan: 'Scan', bt_status_lbl: 'Status', bt_disconnected: 'Disconnected (Local)',
+      bt_connected_prefix: 'Connected: ', bt_connect: 'Connect', bt_disconnect: 'Disconnect',
+      about_name: 'Project', about_ver: 'Firmware', about_chip: 'Platform', about_screen: 'Display',
+      ss_hint: 'Tap anywhere to wake',
+      reset_title: 'Reset Device?', reset_desc: 'Wi-Fi & pairing data will be cleared and device will reboot into pairing mode.',
+      cancel: 'Cancel', confirm: 'Reset', ok: 'OK'
+    }
+  };
+
+  /* ================= STATE ================= */
+  const state = {
+    lang: 'zh',
+    currentPage: 'pageHome',
+    lastPageBeforeLauncher: 'pageHome',
+    btReturnPage: 'pageSettings',
+    brightness: 100,
+    volume: 80,
+    rotation: 0, // 0, 90, 180
+    ssTimeoutSec: 60, // default 1 min, 0 = off
+    idleSec: 0,
+    screensaverActive: false,
+    pid: '6ahydlndvthdg9nh',
+    defaultPid: '6ahydlndvthdg9nh',
+    btConnectedMac: null,
+    btDevices: [
+      { name: 'littleFUN-BT', mac: 'A4:C1:38:91:20:0F' },
+      { name: 'JBL GO 3', mac: '2C:FD:B3:77:41:A2' }
+    ],
+    pomo: {
+      mode: 'focus', // focus | short | demo
+      minutes: 25,
+      total: 25 * 60,
+      remain: 25 * 60,
+      running: false,
+      timer: null
+    },
+    showDoneTodos: false, // default hide completed (greyed out when shown)
+    todos: [
+      { id: 1, title: '整理产品海报终稿并确认屏幕排版细节', timeLabel: '12月15日 18:00', matchTime: '18:00', done: false, reminded: false },
+      { id: 2, title: '回复客户邮件', timeLabel: '12月15日 20:00', matchTime: '20:00', done: true, reminded: true },
+      { id: 3, title: '准备明日评审材料', timeLabel: '12月16日 09:30', matchTime: '09:30', done: false, reminded: false }
+    ],
+    nextTodoId: 4
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+
+  /* ================= AUDIO BEEP ================= */
+  let audioCtx = null;
+  function playBeep(pattern = 'pomodoro') {
+    if (state.volume <= 0) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const vol = (state.volume / 100) * 0.28;
+      const now = audioCtx.currentTime;
+      const beeps = pattern === 'pomodoro'
+        ? [[880, 0, 0.14], [880, 0.2, 0.14], [1174, 0.4, 0.28]]
+        : [[660, 0, 0.12], [880, 0.16, 0.18]];
+      beeps.forEach(([freq, offset, dur]) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(vol, now + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      });
+    } catch (e) {}
+  }
+
+  /* ================= STATUS BAR NOTIFICATION ================= */
+  let notifTimer = null;
+  function showNotif(text) {
+    const el = $('#sbNotif');
+    el.textContent = text;
+    el.style.display = 'inline-block';
+    $('#sbEmotion').style.display = 'none';
+    $('#sbStatus').style.display = 'none';
+    clearTimeout(notifTimer);
+    notifTimer = setTimeout(() => {
+      el.style.display = 'none';
+      $('#sbEmotion').style.display = '';
+      $('#sbStatus').style.display = '';
+    }, 2400);
+  }
+
+  function logTerm(id, text, cls = '') {
+    const el = document.getElementById(id);
+    const line = document.createElement('div');
+    line.className = `term-line ${cls}`;
+    line.textContent = text;
+    el.appendChild(line);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  /* ================= NAVIGATION ================= */
+  function navigate(pageId) {
+    wakeScreensaver();
+    $('#rightPopup').classList.remove('open');
+    if (pageId === 'pageLauncher' && state.currentPage !== 'pageLauncher') {
+      state.lastPageBeforeLauncher = state.currentPage;
+    }
+    state.currentPage = pageId;
+    $$('.page').forEach(p => p.classList.toggle('active', p.id === pageId));
+
+    // Status bar theme per page
+    const sb = $('#statusBar');
+    sb.classList.remove('home-theme', 'light-theme');
+    if (pageId === 'pageHome') sb.classList.add('home-theme');
+    else if (pageId !== 'pageChat') sb.classList.add('light-theme');
+
+    // Bottom-left Menu FAB visible on Home & Chat
+    const showFab = (pageId === 'pageHome' || pageId === 'pageChat');
+    $('#menuFab').style.display = showFab ? 'flex' : 'none';
+
+    if (pageId === 'pageTodo') renderTodos();
+    if (pageId === 'pageBtSpeaker') renderBtDevices();
+    updateIdleMeta();
+  }
+
+  $$('[data-nav]').forEach(el => {
+    el.addEventListener('click', () => navigate(el.dataset.nav));
+  });
+
+  $('#menuFab').addEventListener('click', () => navigate('pageLauncher'));
+  $('#btnCloseLauncher').addEventListener('click', () => navigate(state.lastPageBeforeLauncher || 'pageHome'));
+
+  /* Chat "+" FAB */
+  $('#plusFab').addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('#rightPopup').classList.toggle('open');
+  });
+  $('#chatContent').addEventListener('click', () => $('#rightPopup').classList.remove('open'));
+  $('#openBtFromPlus').addEventListener('click', () => { state.btReturnPage = 'pageChat'; navigate('pageBtSpeaker'); });
+  $('#openBtFromSettings').addEventListener('click', () => { state.btReturnPage = 'pageSettings'; navigate('pageBtSpeaker'); });
+  $('#btBackBtn').addEventListener('click', () => navigate(state.btReturnPage));
+  $('#plusCameraDemo').addEventListener('click', () => { $('#rightPopup').classList.remove('open'); showNotif('📷 拍照识别入口'); });
+  $('#plusAlbumDemo').addEventListener('click', () => { $('#rightPopup').classList.remove('open'); showNotif('🖼️ 相册入口'); });
+
+  /* ================= SCREENSAVER LOGIC ================= */
+  function enterScreensaver(force = false) {
+    if (!force && state.currentPage === 'pagePomodoro') return; // Disabled on Pomodoro
+    state.screensaverActive = true;
+    $('#screensaver').classList.add('active');
+    updateIdleMeta();
+  }
+
+  function wakeScreensaver() {
+    state.idleSec = 0;
+    if (state.screensaverActive) {
+      state.screensaverActive = false;
+      $('#screensaver').classList.remove('active');
+    }
+    updateIdleMeta();
+  }
+
+  $('#screen').addEventListener('pointerdown', () => {
+    if (state.screensaverActive) wakeScreensaver();
+    else { state.idleSec = 0; updateIdleMeta(); }
+  });
+
+  $('#btnTriggerSSNow').addEventListener('click', () => {
+    if (state.currentPage === 'pagePomodoro') {
+      showNotif('🍅 番茄时钟界面不触发屏保');
+      logTerm('mcpLog', '[SS] Blocked: Screensaver is disabled while on Pomodoro page.', 'warn');
+      return;
+    }
+    enterScreensaver(true);
+    logTerm('mcpLog', '[SS] Entered screensaver clock page.', 'ok');
+  });
+
+  function updateIdleMeta() {
+    if (state.screensaverActive) {
+      $('#metaIdle').textContent = '屏保时钟运行中 (点击唤醒)';
+    } else if (state.currentPage === 'pagePomodoro') {
+      $('#metaIdle').textContent = '番茄时钟界面 · 屏保已暂停';
+    } else if (state.ssTimeoutSec === 0) {
+      $('#metaIdle').textContent = '屏保已关闭';
+    } else {
+      const rem = Math.max(0, state.ssTimeoutSec - state.idleSec);
+      $('#metaIdle').textContent = `屏保倒计时: ${rem}s`;
+    }
+  }
+
+  /* ================= CHAT BUBBLES ================= */
+  function addMessage(role, text, isReminder = false) {
+    const box = $('#chatContent');
+    const row = document.createElement('div');
+    row.className = `msg-row ${role}`;
+    const avatar = document.createElement('div');
+    avatar.className = `avatar ${role}`;
+    avatar.textContent = role === 'ai' ? '🤖' : '👤';
+
+    const bubble = document.createElement('div');
+    bubble.className = `bubble ${role}${isReminder ? ' reminder' : ''}`;
+    if (isReminder) {
+      const tag = document.createElement('div');
+      tag.className = 'bubble-tag';
+      tag.textContent = state.lang === 'zh' ? '⏰ 待办到点 · AI 提醒' : '⏰ To-Do Due · AI Reminder';
+      bubble.appendChild(tag);
+      const body = document.createElement('div');
+      body.textContent = text;
+      bubble.appendChild(body);
+    } else {
+      bubble.textContent = text;
+    }
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* ================= MODAL ================= */
+  function showModal({ icon, title, desc, buttons }) {
+    $('#modalIcon').textContent = icon;
+    $('#modalTitle').textContent = title;
+    $('#modalDesc').textContent = desc;
+    const act = $('#modalActions');
+    act.innerHTML = '';
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = b.cls;
+      btn.textContent = b.text;
+      btn.onclick = () => { $('#screenModal').classList.remove('open'); if (b.onClick) b.onClick(); };
+      act.appendChild(btn);
+    });
+    $('#screenModal').classList.add('open');
+  }
+
+  /* ================= SETTINGS ================= */
+  $('#brightnessSlider').addEventListener('input', (e) => {
+    state.brightness = Number(e.target.value);
+    $('#brightnessVal').textContent = `${state.brightness}%`;
+    $('#brightnessOverlay').style.opacity = ((100 - state.brightness) / 100 * 0.72).toFixed(2);
+  });
+
+  $('#volumeSlider').addEventListener('input', (e) => {
+    state.volume = Number(e.target.value);
+    $('#volumeVal').textContent = `${state.volume}%`;
+  });
+
+  $('#rotationSeg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.rotation = Number(btn.dataset.rot);
+    $$('#rotationSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    $('#screen').classList.toggle('landscape', state.rotation === 90);
+    $('#screen').classList.toggle('rot-180', state.rotation === 180);
+    $('#metaResolution').textContent = `${state.rotation === 90 ? '480 × 320' : '320 × 480'} (${state.rotation}°)`;
+    showNotif(`🔄 ${state.rotation}°`);
+  });
+
+  $('#ssSeg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.ssTimeoutSec = Number(btn.dataset.ss);
+    state.idleSec = 0;
+    $$('#ssSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    updateIdleMeta();
+    showNotif(state.ssTimeoutSec === 0 ? '🌙 屏保已关闭' : `🌙 屏保超时 ${state.ssTimeoutSec}s`);
+  });
+
+  function applyLang() {
+    const dict = I18N[state.lang];
+    $$('[data-i18n]').forEach(el => {
+      if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n];
+    });
+    $('#sbMode').textContent = dict.mode;
+    $('#sbStatus').textContent = dict.status_idle;
+    updateBtSummary();
+    updatePomoUI();
+    renderTodos();
+  }
+
+  $('#langSeg').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    state.lang = btn.dataset.lang;
+    $$('#langSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    applyLang();
+  });
+
+  $('#btnDeviceReset').addEventListener('click', () => {
+    const d = I18N[state.lang];
+    showModal({
+      icon: '⚠️',
+      title: d.reset_title,
+      desc: d.reset_desc,
+      buttons: [
+        { text: d.cancel, cls: 'btn-cancel' },
+        { text: d.confirm, cls: 'btn-confirm', onClick: () => triggerResetFlow('UI Settings') }
+      ]
+    });
+  });
+
+  function triggerResetFlow(source) {
+    navigate('pageChat');
+    showNotif('🔄 重置并重新配网中...');
+    addMessage('ai', `[系统] 已通过 ${source} 触发设备重置，清除旧配网信息并进入 BLE/AP 重新配网模式（PID: ${state.pid}）。`);
+    logTerm('cliLog', `[SYS] tuya_iot_reset() triggered by ${source}.`, 'warn');
+  }
+
+  /* ================= BT SPEAKER ================= */
+  function updateBtSummary() {
+    const d = I18N[state.lang];
+    const dev = state.btDevices.find(x => x.mac === state.btConnectedMac);
+    if (dev) {
+      $('#btStatusText').textContent = d.bt_connected_prefix + dev.name;
+      $('#setBtSummary').textContent = dev.name;
+      $('#sbBtBadge').classList.add('connected');
+    } else {
+      $('#btStatusText').textContent = d.bt_disconnected;
+      $('#setBtSummary').textContent = state.lang === 'zh' ? '未连接' : 'Off';
+      $('#sbBtBadge').classList.remove('connected');
+    }
+  }
+
+  function renderBtDevices() {
+    const d = I18N[state.lang];
+    const list = $('#btDeviceList');
+    list.innerHTML = '';
+    state.btDevices.forEach(dev => {
+      const isConn = state.btConnectedMac === dev.mac;
+      const row = document.createElement('div');
+      row.className = 'bt-device';
+      row.innerHTML = `
+        <div><span class="bt-dev-name">${dev.name}</span><span class="bt-dev-mac">${dev.mac}</span></div>
+        <button class="mini-btn ${isConn ? 'connected' : 'primary'}">${isConn ? d.bt_disconnect : d.bt_connect}</button>
+      `;
+      row.querySelector('button').onclick = () => {
+        state.btConnectedMac = isConn ? null : dev.mac;
+        updateBtSummary();
+        renderBtDevices();
+      };
+      list.appendChild(row);
+    });
+    updateBtSummary();
+  }
+  $('#btnBtScan').addEventListener('click', () => showNotif('🔍 扫描蓝牙音箱中...'));
+
+  /* ================= WEATHER ================= */
+  const wPresets = [
+    { icon: '⛅', temp: '18°', desc: '多云转晴 · 11° / 20°', cityShort: '杭州 · 多云转晴' },
+    { icon: '☀️', temp: '21°', desc: '晴朗微风 · 12° / 22°', cityShort: '杭州 · 晴朗' },
+    { icon: '🌧️', temp: '14°', desc: '小雨 · 10° / 16°', cityShort: '杭州 · 小雨' }
+  ];
+  let wIdx = 0;
+  $('#btnWeatherRefresh').addEventListener('click', () => {
+    wIdx = (wIdx + 1) % wPresets.length;
+    const w = wPresets[wIdx];
+    $('#wIcon').textContent = $('#hwIcon').textContent = w.icon;
+    $('#wTemp').textContent = $('#hwTemp').textContent = w.temp;
+    $('#wDesc').textContent = w.desc;
+    $('#hwCity').textContent = w.cityShort;
+    $('#ssWeather').textContent = `${w.icon} ${w.temp}`;
+    showNotif('天气已刷新');
+  });
+
+  /* ================= POMODORO (SLIDABLE TIME) ================= */
+  const RING_C = 2 * Math.PI * 78;
+
+  function setPomoMode(mode) {
+    stopPomo();
+    state.pomo.mode = mode;
+    if (mode === 'focus') {
+      state.pomo.minutes = 25;
+      state.pomo.total = 25 * 60;
+      $('#pomoSlider').disabled = false;
+      $('#pomoSlider').value = 25;
+    } else if (mode === 'short') {
+      state.pomo.minutes = 5;
+      state.pomo.total = 5 * 60;
+      $('#pomoSlider').disabled = false;
+      $('#pomoSlider').value = 5;
+    } else {
+      state.pomo.minutes = 0;
+      state.pomo.total = 5;
+      $('#pomoSlider').disabled = true;
+    }
+    state.pomo.remain = state.pomo.total;
+    $$('.pomo-tab').forEach(b => b.classList.toggle('active', b.dataset.pomo === mode));
+    $('#pagePomodoro').classList.toggle('break-mode', mode === 'short');
+    updatePomoUI();
+  }
+
+  $('#pomoSlider').addEventListener('input', (e) => {
+    stopPomo();
+    const mins = Number(e.target.value);
+    state.pomo.minutes = mins;
+    state.pomo.total = mins * 60;
+    state.pomo.remain = state.pomo.total;
+    updatePomoUI();
+  });
+
+  function updatePomoUI() {
+    const p = state.pomo;
+    const m = String(Math.floor(p.remain / 60)).padStart(2, '0');
+    const s = String(p.remain % 60).padStart(2, '0');
+    $('#pomoTime').textContent = `${m}:${s}`;
+    const frac = p.total > 0 ? p.remain / p.total : 0;
+    $('#pomoRing').style.strokeDashoffset = (RING_C * (1 - frac)).toFixed(2);
+    $('#pomoToggle').textContent = p.running ? '⏸' : '▶';
+    $('#pomoSliderVal').textContent = p.mode === 'demo'
+      ? '5 秒 (演示)'
+      : (state.lang === 'zh' ? `${p.minutes} 分钟` : `${p.minutes} min`);
+    $('#pomoStateLbl').textContent = p.running
+      ? (p.mode === 'short' ? '放松休息中...' : '专注进行中 · 屏保已禁用')
+      : '滑动调节时长后开始';
+  }
+
+  function startPomo() {
+    if (state.pomo.running) return;
+    if (state.pomo.remain <= 0) state.pomo.remain = state.pomo.total;
+    state.pomo.running = true;
+    updatePomoUI();
+    state.pomo.timer = setInterval(() => {
+      state.pomo.remain--;
+      updatePomoUI();
+      if (state.pomo.remain <= 0) {
+        stopPomo();
+        playBeep('pomodoro');
+        showModal({
+          icon: '🍅',
+          title: state.lang === 'zh' ? '番茄时间到！' : 'Time is up!',
+          desc: state.lang === 'zh' ? '滴滴滴~ 本轮倒计时已完成。' : 'Beep beep beep~ Session complete!',
+          buttons: [{ text: I18N[state.lang].ok, cls: 'btn-ok' }]
+        });
+      }
+    }, 1000);
+  }
+
+  function stopPomo() {
+    state.pomo.running = false;
+    if (state.pomo.timer) { clearInterval(state.pomo.timer); state.pomo.timer = null; }
+    updatePomoUI();
+  }
+
+  $$('.pomo-tab').forEach(b => b.addEventListener('click', () => setPomoMode(b.dataset.pomo)));
+  $('#pomoToggle').addEventListener('click', () => state.pomo.running ? stopPomo() : startPomo());
+  $('#pomoReset').addEventListener('click', () => setPomoMode(state.pomo.mode));
+  $('#pomoSkip').addEventListener('click', () => setPomoMode(state.pomo.mode === 'short' ? 'focus' : 'short'));
+  $('#btnTestBeep').addEventListener('click', () => { playBeep('pomodoro'); showNotif('🔔 滴滴滴~'); });
+
+  /* ================= TODO (IMAGE 1 STYLE) ================= */
+  function renderTodos() {
+    const total = state.todos.length;
+    const doneCount = state.todos.filter(t => t.done).length;
+    const activeList = state.todos.filter(t => !t.done);
+    const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+    // Update Todo Hero & Footer
+    $('#todoProgressTxt').textContent = state.lang === 'zh'
+      ? `已完成 ${doneCount} / ${total}` : `Done ${doneCount} / ${total}`;
+    $('#todoProgressBar').style.width = `${pct}%`;
+    $('#todoFooterStat').textContent = state.lang === 'zh'
+      ? `共 ${total} 项 · 待完成 ${activeList.length} 项`
+      : `${total} total · ${activeList.length} left`;
+    $('#btnToggleDone').textContent = state.showDoneTodos
+      ? (state.lang === 'zh' ? '隐藏已完成' : 'Hide Done')
+      : (state.lang === 'zh' ? `查看已完成(${doneCount})` : `Show Done(${doneCount})`);
+
+    // Sync Home Quick Card, Badges & Screensaver
+    $('#homeTodoStat').textContent = state.lang === 'zh'
+      ? `待完成 ${activeList.length} 项` : `${activeList.length} left`;
+    $('#homeTodoBar').style.width = `${pct}%`;
+    if (activeList.length > 0) {
+      $('#homeNextTodo').textContent = activeList[0].title;
+      $('#homeNextTime').textContent = activeList[0].timeLabel;
+    } else {
+      $('#homeNextTodo').textContent = state.lang === 'zh' ? '今日待办已全部完成 🎉' : 'All done today 🎉';
+      $('#homeNextTime').textContent = '✓';
+    }
+
+    [$('#fabTodoBadge'), $('#tileTodoBadge')].forEach(b => {
+      b.textContent = activeList.length;
+      b.classList.toggle('show', activeList.length > 0);
+    });
+
+    // Render Rows (Hide completed by default unless showDoneTodos is true)
+    const listEl = $('#todoList');
+    listEl.innerHTML = '';
+    const visible = state.showDoneTodos ? state.todos : activeList;
+
+    if (visible.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center;padding:34px 14px;color:#a8a29e;font-size:13px;">${state.lang === 'zh' ? '暂无待办事项，试试语音添加吧' : 'No active tasks'}</div>`;
+      return;
+    }
+
+    visible.forEach(item => {
+      const row = document.createElement('div');
+      row.className = `todo-row${item.done ? ' done' : ''}${item.reminded && !item.done ? ' due' : ''}`;
+
+      const circle = document.createElement('div');
+      circle.className = 'todo-circle';
+      circle.textContent = item.done ? '✓' : '';
+      circle.onclick = () => {
+        item.done = !item.done;
+        renderTodos();
+        showNotif(item.done ? '已完成（可在“查看已完成”中查看）' : '已恢复为待办');
+      };
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'todo-title-wrap';
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'todo-title-text';
+      titleSpan.textContent = item.title;
+      titleWrap.appendChild(titleSpan);
+
+      const pill = document.createElement('div');
+      pill.className = 'todo-time-pill';
+      pill.textContent = item.timeLabel;
+
+      row.appendChild(circle);
+      row.appendChild(titleWrap);
+      row.appendChild(pill);
+      listEl.appendChild(row);
+
+      requestAnimationFrame(() => {
+        if (titleSpan.scrollWidth > titleWrap.clientWidth + 2) {
+          titleSpan.classList.add('marquee');
+        }
+      });
+    });
+  }
+
+  $('#btnToggleDone').addEventListener('click', () => {
+    state.showDoneTodos = !state.showDoneTodos;
+    renderTodos();
+  });
+
+  $('#btnClearDone').addEventListener('click', () => {
+    state.todos = state.todos.filter(t => !t.done);
+    renderTodos();
+    showNotif('已清除已完成待办');
+  });
+
+  function formatHMS(d) {
+    return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
+  }
+
+  $('#btnAddQuickTodo').addEventListener('click', () => {
+    const target = new Date(Date.now() + 10000);
+    const hms = formatHMS(target);
+    state.todos.unshift({
+      id: state.nextTodoId++,
+      title: '10秒测试待办：到点由1s时钟触发AI文本提醒',
+      timeLabel: hms,
+      matchTime: hms,
+      done: false,
+      reminded: false
+    });
+    renderTodos();
+    logTerm('mcpLog', `[TODO] Added 10s test task @ ${hms}`, 'ok');
+    showNotif(`⏱ 已添加 ${hms} 测试待办`);
+  });
+
+  function triggerTodoAiReminder(todo) {
+    todo.reminded = true;
+    playBeep('todo');
+    navigate('pageChat');
+    logTerm('mcpLog', `[1s-CLOCK] Due match! "${todo.title}" -> AI text dialog reminder`, 'warn');
+    addMessage('ai', `提醒你一下！现在是 ${todo.timeLabel}，到了「${todo.title}」的时间啦～`, true);
+    showNotif(`⏰ 待办到点`);
+    renderTodos();
+  }
+
+  $('#btnTriggerDueNow').addEventListener('click', () => {
+    const pending = state.todos.find(t => !t.done && !t.reminded) || state.todos.find(t => !t.done);
+    if (!pending) return showNotif('没有未完成的待办');
+    triggerTodoAiReminder(pending);
+  });
+
+  /* ================= 1-SECOND MASTER CLOCK (TIME + TODO + SCREENSAVER) ================= */
+  const WEEK_ZH = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  const WEEK_EN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  function tickSecond() {
+    const now = new Date();
+    const hm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const sec = String(now.getSeconds()).padStart(2,'0');
+    const hms = `${hm}:${sec}`;
+    const month = now.getMonth() + 1;
+    const day = now.getDate();
+
+    // Update Home, Todo & Screensaver Clocks
+    $('#homeTime').textContent = hm;
+    $('#homeSec').textContent = sec;
+    $('#homeDate').textContent = state.lang === 'zh' ? `${month}月${day}日` : `${month}/${day}`;
+    $('#homeWeek').textContent = state.lang === 'zh' ? WEEK_ZH[now.getDay()] : WEEK_EN[now.getDay()];
+    $('#todoClockSmall').textContent = hms;
+    $('#ssTime').textContent = hm;
+    $('#ssDate').textContent = `${now.getFullYear()}年${month}月${day}日 · ${WEEK_ZH[now.getDay()]}`;
+
+    // 1s Todo Reminder Check
+    state.todos.forEach(t => {
+      if (t.done || t.reminded) return;
+      if (t.matchTime === hms || (t.matchTime.length === 5 && t.matchTime === hm && now.getSeconds() === 0)) {
+        triggerTodoAiReminder(t);
+      }
+    });
+
+    // Screensaver Idle Timer (paused on Pomodoro page)
+    if (!state.screensaverActive && state.ssTimeoutSec > 0 && state.currentPage !== 'pagePomodoro') {
+      state.idleSec++;
+      if (state.idleSec >= state.ssTimeoutSec) {
+        enterScreensaver();
+      }
+    }
+    updateIdleMeta();
+  }
+  setInterval(tickSecond, 1000);
+
+  /* ================= VOICE & MCP ================= */
+  function handleVoice(text) {
+    const t = text.trim();
+    if (!t) return;
+    wakeScreensaver();
+    addMessage('user', t);
+
+    if (/番茄|专注|pomodoro/i.test(t)) {
+      const isDemo = /5秒|演示|demo/i.test(t);
+      logTerm('mcpLog', `[MCP CALL] pomodoro.open({"mode":"${isDemo ? 'demo' : 'focus'}","auto_start":true})`, 'mcp');
+      setPomoMode(isDemo ? 'demo' : 'focus');
+      navigate('pagePomodoro');
+      startPomo();
+      addMessage('ai', isDemo ? '已为你打开 5 秒演示番茄时钟！' : '已为你呼出番茄时钟，开始 25 分钟专注！');
+      return;
+    }
+
+    if (/添加待办|新建待办|提醒我/.test(t)) {
+      const m = t.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
+      const mt = m ? m[1].padStart(5, '0') : '16:00';
+      const title = t.replace(/添加待办|新建待办|提醒我/g, '').replace(mt, '').trim() || '语音新建待办';
+      const now = new Date();
+      const label = `${now.getMonth()+1}月${now.getDate()}日 ${mt}`;
+      state.todos.unshift({ id: state.nextTodoId++, title, timeLabel: label, matchTime: mt, done: false, reminded: false });
+      logTerm('mcpLog', `[MCP CALL] todo.add({"title":"${title}","time":"${mt}"}) -> OK`, 'mcp');
+      renderTodos();
+      navigate('pageChat');
+      addMessage('ai', `已通过端侧 MCP 添加待办：「${title}」（${label}）。`);
+      return;
+    }
+
+    if (/查.*待办|有哪些待办/.test(t)) {
+      const active = state.todos.filter(x => !x.done);
+      logTerm('mcpLog', `[MCP CALL] todo.list() -> ${active.length} active`, 'mcp');
+      navigate('pageChat');
+      addMessage('ai', active.length ? `你还有 ${active.length} 条待办：${active.map((x,i)=>`${i+1}.${x.title}(${x.timeLabel})`).join('；')}` : '目前没有未完成的待办。');
+      return;
+    }
+
+    if (/完成|标记/.test(t)) {
+      const target = state.todos.find(x => !x.done && (t.includes('海报') ? x.title.includes('海报') : true));
+      navigate('pageChat');
+      if (target) {
+        target.done = true;
+        logTerm('mcpLog', `[MCP CALL] todo.update({"id":${target.id},"done":true}) -> OK`, 'mcp');
+        renderTodos();
+        addMessage('ai', `已将「${target.title}」标记为已完成。`);
+      } else addMessage('ai', '未找到匹配的未完成待办。');
+      return;
+    }
+
+    if (/删除.*待办|删掉/.test(t)) {
+      const idx = state.todos.findIndex(x => t.includes('评审') ? x.title.includes('评审') : !x.done);
+      navigate('pageChat');
+      if (idx >= 0) {
+        const [rm] = state.todos.splice(idx, 1);
+        logTerm('mcpLog', `[MCP CALL] todo.delete({"id":${rm.id}}) -> OK`, 'mcp');
+        renderTodos();
+        addMessage('ai', `已删除待办：「${rm.title}」。`);
+      } else addMessage('ai', '未找到可删除的待办。');
+      return;
+    }
+
+    navigate('pageChat');
+    addMessage('ai', `收到：「${t}」。`);
+  }
+
+  $$('[data-voice]').forEach(b => b.addEventListener('click', () => handleVoice(b.dataset.voice)));
+  $('#voiceSend').addEventListener('click', () => { handleVoice($('#voiceInput').value); $('#voiceInput').value = ''; });
+  $('#voiceInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#voiceSend').click(); });
+
+  /* ================= CLI ================= */
+  function handleCli(raw) {
+    const cmd = raw.trim();
+    if (!cmd) return;
+    logTerm('cliLog', `> ${cmd}`, 'cmd');
+    const parts = cmd.split(/\s+/);
+    if (parts[0] === 'help') {
+      logTerm('cliLog', '  pid get            - Show current Product ID');
+      logTerm('cliLog', '  pid set <new_pid>  - Save new PID to KV, reset & re-pair');
+      logTerm('cliLog', '  pid reset          - Restore default compiled PID & re-pair');
+      return;
+    }
+    if (parts[0] === 'pid') {
+      if (parts[1] === 'get' || parts.length === 1) return logTerm('cliLog', `Current PID: ${state.pid}`, 'ok');
+      if (parts[1] === 'set' && parts[2]) {
+        state.pid = parts[2];
+        $('#aboutPid').textContent = state.pid;
+        logTerm('cliLog', `[KV] Saved custom PID "${state.pid}"`, 'ok');
+        triggerResetFlow(`CLI (pid set ${state.pid})`);
+        return;
+      }
+      if (parts[1] === 'reset') {
+        state.pid = state.defaultPid;
+        $('#aboutPid').textContent = state.pid;
+        logTerm('cliLog', `[KV] Restored default PID "${state.pid}"`, 'ok');
+        triggerResetFlow('CLI (pid reset)');
+        return;
+      }
+    }
+    logTerm('cliLog', `Unknown command: ${cmd}`, 'warn');
+  }
+
+  $$('[data-cli]').forEach(b => b.addEventListener('click', () => handleCli(b.dataset.cli)));
+  $('#cliSend').addEventListener('click', () => { handleCli($('#cliInput').value); $('#cliInput').value = ''; });
+  $('#cliInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#cliSend').click(); });
+
+  /* ================= INIT ================= */
+  addMessage('ai', '你好！点击左下角 ☰ 可以打开 App 方格菜单，在主页、AI 聊天、待办、番茄时钟、天气和设置之间自由切换。');
+  renderBtDevices();
+  renderTodos();
+  updatePomoUI();
+  tickSecond();
+})();
+</script>
+</body>
+</html>
