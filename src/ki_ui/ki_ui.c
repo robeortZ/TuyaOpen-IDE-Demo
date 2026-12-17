@@ -14,10 +14,12 @@
 
 #include "ki_dog_assets.h"
 #include "ki_theme.h"
+#include "ki_lang.h"
 #include "ki_tasks.h"
 #include "ki_todo.h"
 #include "ki_qianwen.h"
 #include "ki_leds.h"
+#include "ai_manage_mode.h"
 #include "netmgr.h"
 #include "tuya_iot.h"
 #include "tal_time_service.h"
@@ -25,7 +27,7 @@
 #include "netconn_wifi.h"
 #endif
 
-#define KI_PAIR_HINT "请用涂鸦智能 App 添加设备配网"
+#define KI_PAIR_HINT KI_TR("请用涂鸦智能 App 添加设备配网", "Pair via Tuya Smart App")
 
 
 #define KI_BAR_COUNT KI_VIEW_COUNT
@@ -454,18 +456,28 @@ bool ki_ui_cloud_online(void)
     return s_cloud_online != 0;
 }
 
+void ki_ui_ensure_hold_mode(void)
+{
+    AI_CHAT_MODE_E mode = AI_CHAT_MODE_HOLD;
+    if (ai_mode_get_curr_mode(&mode) == OPRT_OK && mode != AI_CHAT_MODE_HOLD) {
+        PR_NOTICE("ki_ui: switching AI chat mode %d -> HOLD for K5 PTT", (int)mode);
+        ai_mode_switch(AI_CHAT_MODE_HOLD);
+    }
+}
+
 void ki_ui_set_cloud_online(bool online)
 {
     s_cloud_online = online ? 1U : 0U;
 }
 
-void ki_ui_hint(lv_obj_t *parent, const char *text, int y)
+lv_obj_t *ki_ui_hint(lv_obj_t *parent, const char *text, int y)
 {
     lv_obj_t *h = status_label(parent, KI_FONT_SMALL, KI_C_DIM);
     lv_label_set_text(h, text);
     lv_obj_set_width(h, KI_SCREEN_W - 16);
     lv_obj_set_style_text_align(h, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(h, 8, y);
+    return h;
 }
 
 lv_obj_t *ki_ui_card(lv_obj_t *parent, int x, int y, int w, int h, uint32_t bg, uint32_t border)
@@ -494,6 +506,43 @@ void ki_ui_register(KI_VIEW_E view, const KI_VIEW_DESC_T *desc)
     s_views[view] = desc;
 }
 
+static uint8_t led_guide_for_view(KI_VIEW_E view)
+{
+    switch (view) {
+    case KI_VIEW_SPLASH:
+        return 0;
+    case KI_VIEW_HOME:
+        /* Home: K6 confirm/open task, K5 green blink for hold-to-talk; no back. */
+        return KI_LED_GUIDE_CONFIRM | KI_LED_GUIDE_VOICE;
+    case KI_VIEW_TASK:
+    case KI_VIEW_CHAT:
+        /* Task detail & chat: K1 back (white), K6 confirm (pink), K5 voice (green blink). */
+        return KI_LED_GUIDE_BACK | KI_LED_GUIDE_CONFIRM | KI_LED_GUIDE_VOICE;
+    default:
+        /* Dock, settings, games, calendar, weather, todo: K1 back + K6 confirm. */
+        return KI_LED_GUIDE_BACK | KI_LED_GUIDE_CONFIRM;
+    }
+}
+
+static const char *view_title(KI_VIEW_E view)
+{
+    switch (view) {
+    case KI_VIEW_SPLASH:   return KI_TR("启动中", "Booting");
+    case KI_VIEW_HOME:     return KI_TR("主页", "Home");
+    case KI_VIEW_TASK:     return KI_TR("任务详情", "Task");
+    case KI_VIEW_DOCK:     return KI_TR("程序坞", "Apps");
+    case KI_VIEW_SETTINGS: return KI_TR("设置", "Settings");
+    case KI_VIEW_CHAT:     return KI_TR("聊天", "Chat");
+    case KI_VIEW_SNAKE:    return KI_TR("贪吃蛇", "Snake");
+    case KI_VIEW_2048:     return "2048";
+    case KI_VIEW_CALENDAR: return KI_TR("日历", "Calendar");
+    case KI_VIEW_WEATHER:  return KI_TR("天气", "Weather");
+    case KI_VIEW_POOL:     return KI_TR("台球", "Pool");
+    case KI_VIEW_TODO:     return KI_TR("待办", "Todo");
+    default:               return s_views[view] && s_views[view]->title ? s_views[view]->title : "";
+    }
+}
+
 void ki_ui_show(KI_VIEW_E view)
 {
     if (view < 0 || view >= KI_VIEW_COUNT || s_views[view] == NULL) {
@@ -501,12 +550,11 @@ void ki_ui_show(KI_VIEW_E view)
     }
     s_current = view;
     lv_screen_load(s_views[view]->scr);
-    if (s_views[view]->title) {
-        ki_ui_set_title(s_views[view]->title);
-    }
+    ki_ui_set_title(view_title(view));
     if (s_views[view]->on_enter) {
         s_views[view]->on_enter();
     }
+    ki_leds_set_guide(led_guide_for_view(view));
     ki_ui_status_refresh();
 }
 
@@ -563,11 +611,11 @@ static void splash_create(void)
     lv_obj_center(s_splash_head);
 
     lv_obj_t *name = status_label(s_splash, KI_FONT_BODY, KI_C_TEXT);
-    lv_label_set_text(name, "Kiro 小狗");
+    lv_label_set_text(name, KI_TR("Kiro 小狗", "Kiro Dog"));
     lv_obj_align(name, LV_ALIGN_CENTER, 0, 40);
 
     lv_obj_t *sub = status_label(s_splash, KI_FONT_SMALL, KI_C_DIM);
-    lv_label_set_text(sub, "千问办公 · 桌面伙伴");
+    lv_label_set_text(sub, KI_TR("千问办公 · 桌面伙伴", "Qwen · Desk Buddy"));
     lv_obj_align(sub, LV_ALIGN_CENTER, 0, 56);
 
     s_splash_bar = lv_bar_create(s_splash);
@@ -580,7 +628,7 @@ static void splash_create(void)
     lv_obj_set_style_radius(s_splash_bar, 2, LV_PART_INDICATOR);
 
     ki_ui_status_bar(s_splash, KI_VIEW_SPLASH);
-    ki_ui_set_title("启动中");
+    ki_ui_set_title(KI_TR("启动中", "Booting"));
     lv_screen_load(s_splash);
 
     s_splash_bar_timer = lv_timer_create(splash_tick_cb, 40, NULL);
@@ -711,6 +759,7 @@ static void housekeeping_cb(lv_timer_t *t)
 
 void ki_ui_init(void)
 {
+    ki_lang_init();
     ki_theme_init();
     ki_todo_init();
 

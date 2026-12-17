@@ -17,11 +17,19 @@ extern "C" {
 
 #define KI_LEDS_COUNT 7U
 
+/* Interactive key-guide bitmask for the active screen. */
+#define KI_LED_GUIDE_BACK    (1U << 0) /**< K1 white steady (back) */
+#define KI_LED_GUIDE_CONFIRM (1U << 1) /**< K6 pink steady (confirm) */
+#define KI_LED_GUIDE_VOICE   (1U << 2) /**< K5 green blinking (hold to talk) */
+
 OPERATE_RET ki_leds_init(void);
 
 /** Master enable from Settings. Off = all dark. */
 void ki_leds_set_enabled(bool on);
 bool ki_leds_get_enabled(void);
+
+/** Update per-screen key guide indicators (combination of KI_LED_GUIDE_*). */
+void ki_leds_set_guide(uint8_t mask);
 
 /** Soft idle glow when enabled; call from the UI housekeeping timer. */
 void ki_leds_tick(uint32_t now_ms);

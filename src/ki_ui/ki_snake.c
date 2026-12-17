@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "ki_ui.h"
+#include "ki_lang.h"
 #include "ki_theme.h"
 
 
@@ -28,6 +29,7 @@ static lv_obj_t *s_food;
 static lv_obj_t *s_over;
 static lv_obj_t *s_over_title;
 static lv_obj_t *s_over_sub;
+static lv_obj_t *s_hint;
 
 static int8_t  s_sx[SN_MAX];
 static int8_t  s_sy[SN_MAX];
@@ -79,9 +81,9 @@ static void snake_draw(void)
         }
     }
     char buf[24];
-    snprintf(buf, sizeof(buf), "分数 %d", s_points);
+    snprintf(buf, sizeof(buf), KI_TR("分数 %d", "Score %d"), s_points);
     lv_label_set_text(s_score, buf);
-    snprintf(buf, sizeof(buf), "最高 %d", s_best_points);
+    snprintf(buf, sizeof(buf), KI_TR("最高 %d", "Best %d"), s_best_points);
     lv_label_set_text(s_best, buf);
 }
 
@@ -93,8 +95,8 @@ static void game_over(void)
         s_best_points = s_points;
     }
     char buf[48];
-    snprintf(buf, sizeof(buf), "得分 %d · 短按旋钮重来", s_points);
-    lv_label_set_text(s_over_title, "游戏结束");
+    snprintf(buf, sizeof(buf), KI_TR("得分 %d · 短按旋钮重来", "Score %d · Knob to retry"), s_points);
+    lv_label_set_text(s_over_title, KI_TR("游戏结束", "Game Over"));
     lv_label_set_text(s_over_sub, buf);
     lv_obj_clear_flag(s_over, LV_OBJ_FLAG_HIDDEN);
     snake_draw();
@@ -117,8 +119,8 @@ static void snake_reset(void)
     s_over_flag = false;
     s_running = false;
     lv_obj_add_flag(s_over, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(s_over_sub, "按 K2 / K4 / K5 / K6 开始");
-    lv_label_set_text(s_over_title, "准备开始");
+    lv_label_set_text(s_over_sub, KI_TR("按 K2 / K4 / K5 / K6 开始", "Press K2 / K4 / K5 / K6"));
+    lv_label_set_text(s_over_title, KI_TR("准备开始", "Ready"));
     lv_obj_clear_flag(s_over, LV_OBJ_FLAG_HIDDEN);
     spawn_food();
     snake_draw();
@@ -196,10 +198,28 @@ static void start_if_needed(void)
 
 static void snake_on_enter(void)
 {
+    if (s_hint) {
+        lv_label_set_text(s_hint, KI_TR("K2 ↑ · K5 ↓ · K4 ← · K6 → · K1 退出",
+                                        "K2 ↑ · K5 ↓ · K4 ← · K6 → · K1 Exit"));
+    }
     /* While the "ready" overlay is up the board stays empty; a finished game
      * keeps its final snake visible behind the overlay. */
     if (s_running || s_over_flag) {
         snake_draw();
+        if (s_over_flag) {
+            char buf[48];
+            snprintf(buf, sizeof(buf), KI_TR("得分 %d · 短按旋钮重来", "Score %d · Knob to retry"), s_points);
+            lv_label_set_text(s_over_title, KI_TR("游戏结束", "Game Over"));
+            lv_label_set_text(s_over_sub, buf);
+        }
+    } else {
+        char buf[24];
+        snprintf(buf, sizeof(buf), KI_TR("分数 %d", "Score %d"), s_points);
+        lv_label_set_text(s_score, buf);
+        snprintf(buf, sizeof(buf), KI_TR("最高 %d", "Best %d"), s_best_points);
+        lv_label_set_text(s_best, buf);
+        lv_label_set_text(s_over_title, KI_TR("准备开始", "Ready"));
+        lv_label_set_text(s_over_sub, KI_TR("按 K2 / K4 / K5 / K6 开始", "Press K2 / K4 / K5 / K6"));
     }
 }
 
@@ -326,7 +346,8 @@ static void build_snake(void)
     lv_obj_set_style_text_color(s_over_sub, ki_col(0xD8D1F0), 0);
     lv_label_set_text(s_over_sub, "按 K2 / K4 / K5 / K6 开始");
 
-    ki_ui_hint(s_scr, "K2 ↑ · K5 ↓ · K4 ← · K6 → · K1 退出", 228);
+    s_hint = ki_ui_hint(s_scr, KI_TR("K2 ↑ · K5 ↓ · K4 ← · K6 → · K1 退出",
+                                     "K2 ↑ · K5 ↓ · K4 ← · K6 → · K1 Exit"), 228);
 
     s_tick = lv_timer_create(tick_cb, SN_TICK, NULL);
     snake_reset();

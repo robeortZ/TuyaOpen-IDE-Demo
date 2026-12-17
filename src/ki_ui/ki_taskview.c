@@ -14,6 +14,7 @@
 
 #include "ki_ui.h"
 #include "ki_theme.h"
+#include "ki_lang.h"
 #include "ki_md.h"
 #include "ki_tasks.h"
 #include "ki_qianwen.h"
@@ -38,7 +39,7 @@
 #define KI_CONV_INNER_W (KI_CONV_W - 2 * KI_CONV_PAD - 8)
 
 #define KI_CONV_STEP 34 /* px per encoder detent */
-#define KI_HINT_IDLE "按住 K5 提问 · 旋钮翻看 · K1 返回"
+#define KI_HINT_IDLE KI_TR("按住 K5 提问 · 旋钮翻看 · K1 返回", "Hold K5 Ask · Knob Scroll · K1 Back")
 
 #define BUBBLE_MAX_W 246
 
@@ -55,9 +56,12 @@ static lv_obj_t *s_pill_label;
 static lv_obj_t *s_conv;
 static lv_obj_t *s_hint;
 
-static int       s_index = -1;
-static int       s_seeded = -1;
-static uint8_t   s_last_state;
+static int          s_index = -1;
+static int          s_seeded = -1;
+static char         s_seeded_id[KI_QW_ID_LEN];
+static uint32_t     s_seen_hist_ver;
+static ki_qw_turn_t s_hist;
+static uint8_t      s_last_state;
 static lv_obj_t *s_status;   /* "正在聆听 / 识别中" row */
 static lv_obj_t *s_thinking; /* pending answer row */
 static bool      s_ptt;
@@ -258,7 +262,7 @@ static lv_obj_t *bubble_md(const char *text, uint32_t color)
     if (!tail) {
         /* The reader is somewhere in the history: do not move the viewport,
          * just say that something new arrived at the bottom. */
-        hint_flash("新答复已到 · 旋钮向下翻看", 6000);
+        hint_flash(KI_TR("新答复已到 · 旋钮向下翻看", "New reply · Scroll down"), 6000);
         scroll_thumb_update();
         return row;
     }
@@ -312,17 +316,18 @@ static void render_header(void)
     lv_label_set_text(s_name, t->name);
 
     char meta[128];
-    const char *tail = running ? "" : (t->time[0] ? t->time : "已完成");
+    const char *tail = running ? "" : (t->time[0] ? t->time : KI_TR("已完成", "Done"));
     if (t->agent[0]) {
-        snprintf(meta, sizeof(meta), "千问办公 · %s%s%s", t->agent, tail[0] ? " · " : "", tail);
+        snprintf(meta, sizeof(meta), "%s · %s%s%s", KI_TR("千问办公", "Qwen"), t->agent,
+                 tail[0] ? " · " : "", tail);
     } else {
-        snprintf(meta, sizeof(meta), "千问办公%s%s", tail[0] ? " · " : "", tail);
+        snprintf(meta, sizeof(meta), "%s%s%s", KI_TR("千问办公", "Qwen"), tail[0] ? " · " : "", tail);
     }
     lv_label_set_text(s_meta, meta);
 
     if (running) {
         lv_obj_clear_flag(s_pill, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(s_pill_label, "处理中");
+        lv_label_set_text(s_pill_label, KI_TR("处理中", "Running"));
     } else {
         lv_obj_add_flag(s_pill, LV_OBJ_FLAG_HIDDEN);
     }
@@ -331,18 +336,44 @@ static void render_header(void)
 static void seed_conversation(void)
 {
     lv_obj_clean(s_conv);
-    s_status    = NULL;
-    s_thinking  = NULL;
-    s_ask_start = 0;
-    s_think_sec = 0;
-    s_thumb_y   = -1;
-    s_thumb_h   = -1;
+    s_status        = NULL;
+    s_thinking      = NULL;
+    s_ask_start     = 0;
+    s_think_sec     = 0;
+    s_thumb_y       = -1;
+    s_thumb_h       = -1;
+    s_seen_hist_ver = ki_qianwen_history_version();
 
     const ki_task_t *t = ki_tasks_get(s_index);
-    if (t && t->summary[0]) {
+    if (t) {
+        snprintf(s_seeded_id, sizeof(s_seeded_id), "%s", t->id);
+    } else {
+        s_seeded_id[0] = '\0';
+    }
+
+    bool has_hist = t && ki_qianwen_get_history(t->id, &s_hist) &&
+                    (s_hist.q[0] || s_hist.a[0] || s_hist.running);
+    bool busy     = t && ki_qianwen_session_busy(t->id);
+
+    if (has_hist) {
+        if (s_hist.q[0]) {
+            bubble_add(s_hist.q, true);
+        }
+        if (s_hist.a[0]) {
+            bubble_md(s_hist.a, KI_C_TEXT);
+        }
+        if (s_hist.running || busy) {
+            s_thinking  = bubble_add(KI_TR("千问办公处理中…", "Qwen is thinking..."), false);
+            s_ask_start = lv_tick_get();
+            s_think_sec = 0;
+            lv_obj_set_style_text_color(lv_obj_get_child(s_thinking, 0), ki_col(KI_C_DIM), 0);
+        }
+    } else if (t && t->summary[0]) {
         bubble_md(t->summary, KI_C_TEXT);
     } else {
-        bubble_add("按住 K5 说出你的问题，千问办公的结果会显示在这里。", false);
+        bubble_add(KI_TR("按住 K5 说出你的问题，千问办公的结果会显示在这里。",
+                         "Hold K5 to ask a question. Qwen's reply will appear here."),
+                   false);
     }
     s_seeded = s_index;
 }
@@ -355,9 +386,10 @@ static void voice_start(void)
         return;
     }
     s_ptt = true;
-    status_show("正在聆听… 松开发送");
+    status_show(KI_TR("正在聆听… 松开发送", "Listening... Release to send"));
     ki_ui_office_listen(true);
     /* HOLD mode: the 700 ms long press enters LISTEN; release ends capture. */
+    ki_ui_ensure_hold_mode();
     ai_mode_handle_key(TDL_BUTTON_LONG_PRESS_START, NULL);
 }
 
@@ -373,7 +405,7 @@ static void voice_stop(bool send)
     s_wait_asr      = send;
     s_wait_deadline = lv_tick_get() + 8000U;
     if (send) {
-        status_show("识别中…");
+        status_show(KI_TR("识别中…", "Recognizing..."));
         /* Release ends the HOLD capture: drains the mic buffer and sends
          * AI_EVENT_END so the cloud finalises the ASR. */
         ai_mode_handle_key(TDL_BUTTON_PRESS_UP, NULL);
@@ -398,7 +430,7 @@ void ki_taskview_voice_text(const char *text)
     const ki_task_t *t = ki_tasks_get(s_index);
     ki_qianwen_ask(t ? t->id : "", text, (uint16_t)strlen(text));
 
-    s_thinking  = bubble_add("千问办公处理中…", false);
+    s_thinking  = bubble_add(KI_TR("千问办公处理中…", "Qwen is thinking..."), false);
     s_ask_start = lv_tick_get();
     s_think_sec = 0;
     lv_obj_set_style_text_color(lv_obj_get_child(s_thinking, 0), ki_col(KI_C_DIM), 0);
@@ -411,7 +443,8 @@ void ki_taskview_voice_answer(const char *text, bool ok)
         lv_obj_delete(s_thinking);
         s_thinking = NULL;
     }
-    s_ask_start = 0;
+    s_ask_start     = 0;
+    s_seen_hist_ver = ki_qianwen_history_version();
     if (text == NULL || !text[0]) {
         return;
     }
@@ -452,7 +485,9 @@ static void taskview_on_enter(void)
 {
     apply_colors();
     render_header();
-    if (s_seeded != s_index) {
+    const ki_task_t *t = ki_tasks_get(s_index);
+    bool same = t && s_seeded_id[0] && strcmp(s_seeded_id, t->id) == 0;
+    if (!same || s_seen_hist_ver != ki_qianwen_history_version()) {
         seed_conversation();
     }
     s_hint_until = 0;
@@ -472,13 +507,26 @@ static void taskview_on_tick(uint32_t now)
     const ki_task_t *t = ki_tasks_get(s_index);
     if (t && t->state != s_last_state) {
         render_header();
+        if (t->state == KI_TASK_DONE) {
+            ki_qianwen_fetch_history(t->id);
+        }
+    }
+
+    uint32_t hv = ki_qianwen_history_version();
+    if (t && hv != s_seen_hist_ver && !s_ptt && !s_wait_asr) {
+        s_seen_hist_ver = hv;
+        bool has = ki_qianwen_get_history(t->id, &s_hist);
+        /* Avoid wiping an in-flight local "处理中" bubble before the answer lands. */
+        if (has && (s_hist.a[0] || (!s_thinking && (s_hist.q[0] || s_hist.running)))) {
+            seed_conversation();
+        }
     }
 
     if (s_wait_asr && (int32_t)(now - s_wait_deadline) > 0) {
         s_wait_asr = false;
         status_clear();
         ki_ui_office_listen(false);
-        bubble_add("没有听清，请按住 K5 再说一次。", false);
+        bubble_add(KI_TR("没有听清，请按住 K5 再说一次。", "Didn't catch that. Hold K5 to try again."), false);
     }
 
     /* A 千问办公 task can run for a minute; keep the pending row honest so the
@@ -488,7 +536,7 @@ static void taskview_on_tick(uint32_t now)
         if (sec >= 4 && sec != s_think_sec) {
             char buf[48];
             s_think_sec = sec;
-            snprintf(buf, sizeof(buf), "千问办公处理中… %us", (unsigned)sec);
+            snprintf(buf, sizeof(buf), KI_TR("千问办公处理中… %us", "Thinking... %us"), (unsigned)sec);
             lv_label_set_text(lv_obj_get_child(s_thinking, 0), buf);
         }
     }
@@ -523,6 +571,10 @@ static void taskview_on_event(const KI_EVENT_T *ev)
     /* K6 is the global confirm key: re-open the selected session (refresh). */
     if (ev->type == KI_EVT_KEY_DOWN && ev->id == 5) {
         if (s_index >= 0) {
+            const ki_task_t *t = ki_tasks_get(s_index);
+            if (t) {
+                ki_qianwen_fetch_history(t->id);
+            }
             seed_conversation();
             render_header();
         }
@@ -550,9 +602,16 @@ void ki_taskview_open(int index)
     s_ptt      = false;
     s_wait_asr = false;
     ki_tasks_open(index); /* clear the green dot the moment it is opened */
+    const ki_task_t *t = ki_tasks_get(index);
+    if (t) {
+        ki_qianwen_fetch_history(t->id);
+    }
     if (s_scr) {
         render_header();
-        seed_conversation();
+        bool same = t && s_seeded_id[0] && strcmp(s_seeded_id, t->id) == 0;
+        if (!same || s_seen_hist_ver != ki_qianwen_history_version()) {
+            seed_conversation();
+        }
     }
 }
 

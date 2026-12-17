@@ -63,7 +63,7 @@ lv_obj_t *ki_ui_status_bar(lv_obj_t *parent, KI_VIEW_E view);
 void      ki_ui_status_refresh(void);
 /** Re-tint status bars / active screen after a light↔dark switch. */
 void      ki_ui_apply_theme(void);
-void      ki_ui_hint(lv_obj_t *parent, const char *text, int y);
+lv_obj_t *ki_ui_hint(lv_obj_t *parent, const char *text, int y);
 lv_obj_t *ki_ui_card(lv_obj_t *parent, int x, int y, int w, int h, uint32_t bg, uint32_t border);
 
 /* Posting chat text from the AI event callback; the LVGL thread picks it up. */
@@ -80,6 +80,9 @@ void ki_chat_receive(uint8_t who, const char *text, uint16_t len, bool new_bubbl
 void ki_ui_office_listen(bool on);
 bool ki_ui_office_active(void);
 void ki_ui_office_post(const char *text, uint16_t len);
+
+/** Ensure AI chat mode is HOLD before sending K5 push-to-talk key events. */
+void ki_ui_ensure_hold_mode(void);
 
 /* Implemented by ki_taskview.c, called from the input pump. */
 void ki_taskview_voice_text(const char *text);

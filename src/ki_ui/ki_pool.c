@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "ki_theme.h"
+#include "ki_lang.h"
 #include "ki_ui.h"
 
 #if defined(ENABLE_COMP_AI_AUDIO) && (ENABLE_COMP_AI_AUDIO == 1)
@@ -49,6 +50,7 @@ static lv_obj_t *s_pair_ip;
 static lv_obj_t *s_pair_hint;
 static lv_obj_t *s_menu;
 static lv_obj_t *s_menu_row[4];
+static lv_obj_t *s_menu_lab[4];
 static lv_obj_t *s_set;
 static lv_obj_t *s_set_row[2];
 static lv_obj_t *s_set_lab[2];
@@ -202,9 +204,9 @@ static void show_menu(int on)
 static const char *side_name(int player)
 {
     if (s_st.group[player] < 0) {
-        return player == 0 ? "甲" : "乙";
+        return player == 0 ? KI_TR("甲", "P1") : KI_TR("乙", "P2");
     }
-    return s_st.group[player] == 0 ? "全色" : "花色";
+    return s_st.group[player] == 0 ? KI_TR("全色", "Solids") : KI_TR("花色", "Stripes");
 }
 
 static void set_label_text(lv_obj_t *label, const char *text)
@@ -242,19 +244,24 @@ static void write_pair_info(void)
     if (s_st.phase == POOL_PH_HOST) {
         const char *ap = ki_pool_net_ap_ssid();
         if (ap && ap[0]) {
-            snprintf(title_buf, sizeof(title_buf), "热点 %s", ap);
+            snprintf(title_buf, sizeof(title_buf), KI_TR("热点 %s", "AP %s"), ap);
         } else {
-            snprintf(title_buf, sizeof(title_buf), "房间 %u", (unsigned)ki_pool_net_joined_room());
+            snprintf(title_buf, sizeof(title_buf), KI_TR("房间 %u", "Room %u"),
+                     (unsigned)ki_pool_net_joined_room());
         }
-        hint = "等待对手扫描加入";
+        hint = KI_TR("等待对手扫描加入", "Waiting for opponent");
     } else if (s_pair_edit) {
-        title = s_pair_bad_ip ? "主机 IP 无效" : "输入主机 IP";
+        title = s_pair_bad_ip ? KI_TR("主机 IP 无效", "Invalid Host IP")
+                              : KI_TR("输入主机 IP", "Enter Host IP");
         format_pair_ip(ip_buf, sizeof(ip_buf), s_pair_field);
         ip = ip_buf;
-        hint = s_pair_field == 3 ? "K3+10 K5-10  K6连接" : "K3+10 K5-10  K6下一段";
+        hint = s_pair_field == 3 ? KI_TR("K3+10 K5-10  K6连接", "K3+10 K5-10  K6 Join")
+                                 : KI_TR("K3+10 K5-10  K6下一段", "K3+10 K5-10  K6 Next");
     } else if (status == POOL_JOIN_WAITING || status == POOL_JOIN_TIMEOUT) {
-        title = status == POOL_JOIN_WAITING ? "正在连接房间" : "连接超时";
-        hint = status == POOL_JOIN_WAITING ? "K1 取消" : "K2 改IP · K6 重试";
+        title = status == POOL_JOIN_WAITING ? KI_TR("正在连接房间", "Connecting...")
+                                            : KI_TR("连接超时", "Timed Out");
+        hint = status == POOL_JOIN_WAITING ? KI_TR("K1 取消", "K1 Cancel")
+                                           : KI_TR("K2 改IP · K6 重试", "K2 IP · K6 Retry");
         if (s_pair_direct) {
             format_pair_ip(ip_buf, sizeof(ip_buf), -1);
             ip = ip_buf;
@@ -262,20 +269,20 @@ static void write_pair_info(void)
     } else {
         int n = ki_pool_net_room_count();
         if (n <= 0) {
-            title = "正在搜索热点/房间";
-            hint = "K2 输入主机 IP";
+            title = KI_TR("正在搜索热点/房间", "Scanning rooms...");
+            hint = KI_TR("K2 输入主机 IP", "K2 Enter Host IP");
         } else {
             if (s_st.scan_sel >= n) {
                 s_st.scan_sel = n - 1;
             }
             if (ki_pool_net_room_is_ap(s_st.scan_sel)) {
-                snprintf(title_buf, sizeof(title_buf), "房间 %u (热点直连)",
+                snprintf(title_buf, sizeof(title_buf), KI_TR("房间 %u (热点直连)", "Room %u (AP)"),
                          (unsigned)ki_pool_net_room_code(s_st.scan_sel));
             } else {
-                snprintf(title_buf, sizeof(title_buf), "房间 %u",
+                snprintf(title_buf, sizeof(title_buf), KI_TR("房间 %u", "Room %u"),
                          (unsigned)ki_pool_net_room_code(s_st.scan_sel));
             }
-            hint = "K6 加入 · K2 直连 IP";
+            hint = KI_TR("K6 加入 · K2 直连 IP", "K6 Join · K2 Direct IP");
         }
     }
     set_label_text(s_pair_title, title);
@@ -287,22 +294,28 @@ static void write_info(void)
 {
     char buf[128];
     if (s_st.phase == POOL_PH_MENU) {
-        snprintf(buf, sizeof(buf), "中式八球");
+        snprintf(buf, sizeof(buf), "%s", KI_TR("中式八球", "8-Ball Pool"));
     } else if (s_st.phase == POOL_PH_HOST || s_st.phase == POOL_PH_SCAN) {
         buf[0] = '\0';
     } else if (s_st.phase == POOL_PH_OVER) {
         /* The result and the next-step choices live on the centre card. */
-        snprintf(buf, sizeof(buf), "旋钮选择 · K6 确认");
+        snprintf(buf, sizeof(buf), "%s", KI_TR("旋钮选择 · K6 确认", "Knob select · K6 OK"));
     } else if (s_st.phase == POOL_PH_PLACE && local_turn()) {
-        snprintf(buf, sizeof(buf), "自由球  旋钮左右 · K2/K5 上下 · K6 放好");
+        snprintf(buf, sizeof(buf), "%s",
+                 KI_TR("自由球  旋钮左右 · K2/K5 上下 · K6 放好",
+                       "Ball in hand  Knob X · K2/K5 Y · K6 Place"));
     } else if (s_st.phase == POOL_PH_MOVE) {
-        snprintf(buf, sizeof(buf), "球在滚动");
+        snprintf(buf, sizeof(buf), "%s", KI_TR("球在滚动", "Rolling..."));
     } else if (!local_turn()) {
-        snprintf(buf, sizeof(buf), "等待%s瞄准", side_name(s_st.turn));
+        snprintf(buf, sizeof(buf), KI_TR("等待%s瞄准", "Waiting for %s"), side_name(s_st.turn));
     } else if (s_st.charging) {
-        snprintf(buf, sizeof(buf), "%s 蓄力 %d  松开击球", side_name(s_st.turn), s_st.power);
+        snprintf(buf, sizeof(buf), KI_TR("%s 蓄力 %d  松开击球", "%s Power %d  Release"),
+                 side_name(s_st.turn), s_st.power);
     } else {
-        snprintf(buf, sizeof(buf), "%s 击球  旋钮调角度 · 按住旋钮蓄力后松开", side_name(s_st.turn));
+        snprintf(buf, sizeof(buf),
+                 KI_TR("%s 击球  旋钮调角度 · 按住旋钮蓄力后松开",
+                       "%s Turn  Knob aim · Hold knob & release"),
+                 side_name(s_st.turn));
     }
     set_label_text(s_info, buf);
     lv_bar_set_value(s_power, s_st.charging ? s_st.power : 0, LV_ANIM_OFF);
@@ -501,11 +514,14 @@ static void render(void)
         lv_obj_set_style_bg_color(s_menu_row[i], ki_col(i == s_st.menu_sel ? KI_C_SEL : KI_C_CARD), 0);
     }
     if (s_opt) {
-        static const char *lv_name[] = {"弱", "中", "强", "最强"};
-        char buf[24];
-        snprintf(buf, sizeof(buf), "蓄力  %s", lv_name[s_power_lv - 1]);
+        static const char *lv_name_zh[] = {"弱", "中", "强", "最强"};
+        static const char *lv_name_en[] = {"Low", "Med", "High", "Max"};
+        const char **lv_name = ki_lang_is_en() ? lv_name_en : lv_name_zh;
+        char buf[32];
+        snprintf(buf, sizeof(buf), KI_TR("蓄力  %s", "Power  %s"), lv_name[s_power_lv - 1]);
         set_label_text(s_set_lab[0], buf);
-        set_label_text(s_set_lab[1], s_sfx_on ? "音效  开" : "音效  关");
+        set_label_text(s_set_lab[1],
+                       s_sfx_on ? KI_TR("音效  开", "SFX  On") : KI_TR("音效  关", "SFX  Off"));
         for (int i = 0; i < 2; i++) {
             lv_obj_set_style_bg_color(s_set_row[i], ki_col(i == s_set_sel ? KI_C_SEL : KI_C_CARD), 0);
         }
@@ -579,15 +595,18 @@ static void write_over_overlay(void)
     int n = over_rows();
     char title[24];
     if (s_st.role == POOL_ROLE_SOLO) {
-        snprintf(title, sizeof(title), "%s 获胜", (s_st.winner == 0) ? "甲" : "乙");
+        snprintf(title, sizeof(title), KI_TR("%s 获胜", "%s Wins"),
+                 (s_st.winner == 0) ? KI_TR("甲", "P1") : KI_TR("乙", "P2"));
     } else {
-        snprintf(title, sizeof(title), "%s", win ? "你赢了" : "你输了");
+        snprintf(title, sizeof(title), "%s", win ? KI_TR("你赢了", "You Win") : KI_TR("你输了", "You Lose"));
     }
     set_label_text(s_over_title, title);
     lv_obj_set_style_text_color(s_over_title, ki_col(win ? KI_C_RED : KI_C_DIM), 0);
-    set_label_text(s_over_sub, (n == 1) ? "等主机开新局" : "再来一局？");
-    set_label_text(s_over_lab[0], (n == 2) ? "再来一局" : "返回菜单");
-    set_label_text(s_over_lab[1], "返回菜单");
+    set_label_text(s_over_sub, (n == 1) ? KI_TR("等主机开新局", "Waiting for host")
+                                        : KI_TR("再来一局？", "Play again?"));
+    set_label_text(s_over_lab[0], (n == 2) ? KI_TR("再来一局", "Play Again")
+                                           : KI_TR("返回菜单", "Main Menu"));
+    set_label_text(s_over_lab[1], KI_TR("返回菜单", "Main Menu"));
     if (s_over_sel >= n) {
         s_over_sel = n - 1;
     }
@@ -612,13 +631,13 @@ static void open_ok(int kind)
     s_ok_kind = kind;
     s_ok_sel = 0;
     if (kind == POOL_OK_APP) {
-        set_label_text(s_ok_msg, "退出台球？");
-        set_label_text(s_ok_lab[0], "取消");
-        set_label_text(s_ok_lab[1], "退出");
+        set_label_text(s_ok_msg, KI_TR("退出台球？", "Exit Pool?"));
+        set_label_text(s_ok_lab[0], KI_TR("取消", "Cancel"));
+        set_label_text(s_ok_lab[1], KI_TR("退出", "Exit"));
     } else {
-        set_label_text(s_ok_msg, "退出当前对局？");
-        set_label_text(s_ok_lab[0], "继续游戏");
-        set_label_text(s_ok_lab[1], "确认退出");
+        set_label_text(s_ok_msg, KI_TR("退出当前对局？", "Leave match?"));
+        set_label_text(s_ok_lab[0], KI_TR("继续游戏", "Resume"));
+        set_label_text(s_ok_lab[1], KI_TR("确认退出", "Leave"));
     }
     if (s_st.phase == POOL_PH_MENU) {
         show_menu(0); /* the dialog stands in for the menu card */
@@ -992,6 +1011,14 @@ static void on_event(const KI_EVENT_T *ev)
 
 static void on_enter(void)
 {
+    static const char *items_zh[4] = {"单机对打", "对战开房", "加入房间", "游戏设置"};
+    static const char *items_en[4] = {"Solo Play", "Host Match", "Join Room", "Options"};
+    const char **items = ki_lang_is_en() ? items_en : items_zh;
+    for (int i = 0; i < 4; i++) {
+        if (s_menu_lab[i]) {
+            set_label_text(s_menu_lab[i], items[i]);
+        }
+    }
     lv_obj_set_style_bg_color(s_scr, ki_col(KI_C_BG), 0);
     go_menu();
 }
@@ -1113,6 +1140,7 @@ static void build(void)
         lv_obj_set_style_text_color(l, ki_col(KI_C_TEXT), 0);
         lv_label_set_text(l, items[i]);
         lv_obj_align(l, LV_ALIGN_LEFT_MID, 10, 0);
+        s_menu_lab[i] = l;
     }
 
     s_set = ki_ui_card(s_scr, 36, 78, 248, 92, KI_C_CARD, KI_C_LINE);

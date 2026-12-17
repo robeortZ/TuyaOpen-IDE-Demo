@@ -187,7 +187,7 @@ void user_event_handler_on(tuya_iot_client_t *client, tuya_event_msg_t *event)
         ai_ui_disp_msg(AI_UI_DISP_NETCFG_BEGIN, NULL, 0);
 #endif
 
-#if defined(ENABLE_COMP_AI_AUDIO) && (ENABLE_COMP_AI_AUDIO == 1)
+#if defined(ENABLE_COMP_AI_AUDIO) && (ENABLE_COMP_AI_AUDIO == 1) && !(defined(KI_BOARD_UI) && (KI_BOARD_UI == 1))
         ai_audio_player_alert(AI_AUDIO_ALERT_NETWORK_CFG);
 #endif
 
@@ -526,9 +526,6 @@ void tuya_app_main(void)
     thrd_param.stackDepth   = 4096;
     thrd_param.priority     = 4;
     thrd_param.thrdname     = "tuya_app_main";
-    /* Stack must be internal DRAM: esp_partition_mmap / flash pause cache (ESP-SR) asserts
-     * esp_task_stack_is_sane_cache_disabled() — PSRAM stacks fail that check (see IDF cache_utils.c). */
-    thrd_param.psram_mode   = 0;
     tal_thread_create_and_start(&ty_app_thread, NULL, NULL, tuya_app_thread, NULL, &thrd_param);
 }
 #endif

@@ -8,6 +8,7 @@
 
 #include "ki_ui.h"
 #include "ki_theme.h"
+#include "ki_lang.h"
 #include "ki_qianwen.h"
 #include "ki_leds.h"
 #include "ai_chat_main.h"
@@ -24,10 +25,15 @@
 
 static lv_obj_t *s_dock_scr;
 static lv_obj_t *s_dock_cards[DOCK_N];
+static lv_obj_t *s_dock_labels[DOCK_N];
+static lv_obj_t *s_dock_hint;
 static int       s_dock_sel;
 
 static const char *const s_dock_names[DOCK_N] = {
     "待办", "设置", "聊天", "贪吃蛇", "2048", "日历", "天气", "台球",
+};
+static const char *const s_dock_names_en[DOCK_N] = {
+    "Todo", "Settings", "Chat", "Snake", "2048", "Calendar", "Weather", "Pool",
 };
 
 static const KI_VIEW_E s_dock_views[DOCK_N] = {
@@ -196,6 +202,12 @@ static void dock_on_enter(void)
 {
     for (int i = 0; i < DOCK_N; i++) {
         dock_row_style(i);
+        if (s_dock_labels[i]) {
+            lv_label_set_text(s_dock_labels[i], ki_lang_is_en() ? s_dock_names_en[i] : s_dock_names[i]);
+        }
+    }
+    if (s_dock_hint) {
+        lv_label_set_text(s_dock_hint, KI_TR("旋钮切换 · K6 进入 · K1 返回", "Knob Select · K6 Open · K1 Back"));
     }
 }
 
@@ -243,11 +255,16 @@ static void build_dock(void)
         lv_obj_t *l = lv_label_create(c);
         lv_obj_set_style_text_font(l, KI_FONT_BODY, 0);
         lv_obj_set_style_text_color(l, ki_col(KI_C_TEXT), 0);
-        lv_label_set_text(l, s_dock_names[i]);
+        lv_label_set_text(l, ki_lang_is_en() ? s_dock_names_en[i] : s_dock_names[i]);
         lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -6);
+        s_dock_labels[i] = l;
     }
 
-    ki_ui_hint(s_dock_scr, "旋钮切换 · K6 进入 · K1 返回", 214);
+    s_dock_hint = lv_label_create(s_dock_scr);
+    lv_obj_set_style_text_font(s_dock_hint, KI_FONT_SMALL, 0);
+    lv_obj_set_style_text_color(s_dock_hint, ki_col(KI_C_DIM), 0);
+    lv_label_set_text(s_dock_hint, KI_TR("旋钮切换 · K6 进入 · K1 返回", "Knob Select · K6 Open · K1 Back"));
+    lv_obj_align(s_dock_hint, LV_ALIGN_TOP_MID, 0, 214);
 }
 
 /* ---- settings ---- */
@@ -257,20 +274,21 @@ static void build_dock(void)
 
 typedef struct {
     const char *name;
-    uint8_t     type; /* 0 range, 1 info, 2 action, 3 theme, 4 rgb, 5 bff url, 6 qw toggle */
+    const char *name_en;
+    uint8_t     type; /* 0 range, 1 info, 2 action, 3 theme, 4 rgb, 6 qw toggle, 7 lang */
     int         value;
     int         max;
 } ki_set_item_t;
 
 static ki_set_item_t s_items[] = {
-    {"音量", 0, 70, 100},
-    {"亮度", 0, 100, 100},
-    {"主题", 3, 0, 0},
-    {"键盘灯", 4, 0, 0},
-    {"千问办公", 6, 0, 0},
-    {"千问服务器", 5, 0, 0},
-    {"关于", 1, 0, 0},
-    {"重新配网", 2, 0, 0},
+    {"音量", "Volume", 0, 70, 100},
+    {"亮度", "Brightness", 0, 100, 100},
+    {"主题", "Theme", 3, 0, 0},
+    {"语言", "Language", 7, 0, 0},
+    {"键盘灯", "Key LEDs", 4, 0, 0},
+    {"千问办公", "Qwen Office", 6, 0, 0},
+    {"关于", "About", 1, 0, 0},
+    {"重新配网", "Re-provision", 2, 0, 0},
 };
 #define SET_COUNT (int)(sizeof(s_items) / sizeof(s_items[0]))
 
@@ -279,69 +297,11 @@ static lv_obj_t *s_set_list;
 static lv_obj_t *s_set_rows[SET_COUNT];
 static lv_obj_t *s_set_vals[SET_COUNT];
 static lv_obj_t *s_set_bars[SET_COUNT];
+static lv_obj_t *s_set_hint;
 static int       s_set_sel;
 static bool      s_set_editing;
 static uint32_t  s_set_confirm_until;
 static lv_obj_t *s_dim_overlay;
-
-/* BFF URL editor: knob edits one IPv4 octet; K6 advances; port stays fixed. */
-static bool    s_bff_edit;
-static int     s_bff_field; /* 0..3 octet being edited */
-static int     s_bff_oct[4];
-static int     s_bff_port; /* loaded from URL, not user-editable */
-
-static void bff_load_fields(void)
-{
-    char url[96];
-    unsigned a = 192, b = 168, c = 1, d = 1, p = 3000;
-    ki_qianwen_get_url(url, sizeof(url));
-    if (sscanf(url, "http://%u.%u.%u.%u:%u", &a, &b, &c, &d, &p) < 4 &&
-        sscanf(url, "https://%u.%u.%u.%u:%u", &a, &b, &c, &d, &p) < 4) {
-        a = 192;
-        b = 168;
-        c = 1;
-        d = 1;
-        p = 3000;
-    }
-    s_bff_oct[0] = (int)(a > 255 ? 255 : a);
-    s_bff_oct[1] = (int)(b > 255 ? 255 : b);
-    s_bff_oct[2] = (int)(c > 255 ? 255 : c);
-    s_bff_oct[3] = (int)(d > 255 ? 255 : d);
-    s_bff_port   = (int)(p > 65535 ? 65535 : (p == 0 ? 3000 : p));
-    s_bff_field  = 0;
-}
-
-static void bff_format(char *buf, size_t n)
-{
-    if (s_bff_edit) {
-        /* Bracket the active octet so the user sees which field the knob edits. */
-        char parts[4][12];
-        for (int i = 0; i < 4; i++) {
-            if (i == s_bff_field) {
-                snprintf(parts[i], sizeof(parts[i]), "[%d]", s_bff_oct[i]);
-            } else {
-                snprintf(parts[i], sizeof(parts[i]), "%d", s_bff_oct[i]);
-            }
-        }
-        snprintf(buf, n, "%s.%s.%s.%s", parts[0], parts[1], parts[2], parts[3]);
-    } else {
-        char ep[40];
-        ki_qianwen_get_endpoint(ep, sizeof(ep));
-        if (ep[0]) {
-            snprintf(buf, n, "%s ›", ep);
-        } else {
-            snprintf(buf, n, "未配置 ›");
-        }
-    }
-}
-
-static bool bff_save(void)
-{
-    char url[64];
-    snprintf(url, sizeof(url), "http://%d.%d.%d.%d:%d", s_bff_oct[0], s_bff_oct[1],
-             s_bff_oct[2], s_bff_oct[3], s_bff_port);
-    return ki_qianwen_set_url(url);
-}
 
 static void settings_update_dim(uint8_t percent)
 {
@@ -384,16 +344,19 @@ static void set_row_render(int i)
         snprintf(buf, sizeof(buf), "v%s", PROJECT_VERSION);
         lv_obj_add_flag(s_set_bars[i], LV_OBJ_FLAG_HIDDEN);
     } else if (it->type == 3) {
-        snprintf(buf, sizeof(buf), "%s", ki_theme_is_dark() ? "暗色 ›" : "亮色 ›");
+        snprintf(buf, sizeof(buf), "%s",
+                 ki_theme_is_dark() ? KI_TR("暗色 ›", "Dark ›") : KI_TR("亮色 ›", "Light ›"));
+        lv_obj_add_flag(s_set_bars[i], LV_OBJ_FLAG_HIDDEN);
+    } else if (it->type == 7) {
+        snprintf(buf, sizeof(buf), "%s", ki_lang_is_en() ? "English ›" : "中文 ›");
         lv_obj_add_flag(s_set_bars[i], LV_OBJ_FLAG_HIDDEN);
     } else if (it->type == 4) {
-        snprintf(buf, sizeof(buf), "%s", ki_leds_get_enabled() ? "开 ›" : "关 ›");
-        lv_obj_add_flag(s_set_bars[i], LV_OBJ_FLAG_HIDDEN);
-    } else if (it->type == 5) {
-        bff_format(buf, sizeof(buf));
+        snprintf(buf, sizeof(buf), "%s",
+                 ki_leds_get_enabled() ? KI_TR("开 ›", "On ›") : KI_TR("关 ›", "Off ›"));
         lv_obj_add_flag(s_set_bars[i], LV_OBJ_FLAG_HIDDEN);
     } else if (it->type == 6) {
-        snprintf(buf, sizeof(buf), "%s", ki_qianwen_is_enabled() ? "开 ›" : "关 ›");
+        snprintf(buf, sizeof(buf), "%s",
+                 ki_qianwen_is_enabled() ? KI_TR("开 ›", "On ›") : KI_TR("关 ›", "Off ›"));
         lv_obj_add_flag(s_set_bars[i], LV_OBJ_FLAG_HIDDEN);
     } else {
         snprintf(buf, sizeof(buf), "%s", "BLE + AP ›");
@@ -402,16 +365,20 @@ static void set_row_render(int i)
     lv_label_set_text(s_set_vals[i], buf);
     lv_obj_set_style_text_color(
         s_set_vals[i],
-        ki_col((sel && ((s_set_editing && it->type == 0) || (s_bff_edit && it->type == 5))) ? KI_C_YELLOW
-                                                                                          : KI_C_DIM),
+        ki_col((sel && s_set_editing && it->type == 0) ? KI_C_YELLOW : KI_C_DIM),
         0);
-    lv_obj_set_style_text_color(lv_obj_get_child(s_set_rows[i], 0), ki_col(KI_C_TEXT), 0);
+    lv_obj_t *name_lbl = lv_obj_get_child(s_set_rows[i], 0);
+    lv_label_set_text(name_lbl, ki_lang_is_en() ? it->name_en : it->name);
+    lv_obj_set_style_text_color(name_lbl, ki_col(KI_C_TEXT), 0);
 }
 
 static void settings_render_all(void)
 {
     for (int i = 0; i < SET_COUNT; i++) {
         set_row_render(i);
+    }
+    if (s_set_hint) {
+        lv_label_set_text(s_set_hint, KI_TR("旋钮调值 · K6 确认 · K1 返回", "Knob Adjust · K6 OK · K1 Back"));
     }
     if (s_set_rows[s_set_sel]) {
         lv_obj_scroll_to_view(s_set_rows[s_set_sel], LV_ANIM_ON);
@@ -444,7 +411,6 @@ static void settings_on_enter(void)
     int volume = ai_chat_get_volume();
 
     s_set_editing = false;
-    s_bff_edit = false;
     s_set_confirm_until = 0;
     if (volume < 0) {
         volume = 0;
@@ -462,16 +428,7 @@ static void settings_on_event(const KI_EVENT_T *ev)
 {
     if (ev->type == KI_EVT_ENCODER) {
         int step = ev->delta > 0 ? 1 : -1;
-        if (s_bff_edit && s_items[s_set_sel].type == 5) {
-            int v = s_bff_oct[s_bff_field] + step;
-            if (v < 0) {
-                v = 255;
-            }
-            if (v > 255) {
-                v = 0;
-            }
-            s_bff_oct[s_bff_field] = v;
-        } else if (s_set_editing && s_items[s_set_sel].type == 0) {
+        if (s_set_editing && s_items[s_set_sel].type == 0) {
             int v = s_items[s_set_sel].value + step * 5;
             if (v < 0) {
                 v = 0;
@@ -490,18 +447,12 @@ static void settings_on_event(const KI_EVENT_T *ev)
 
     if (ev->type == KI_EVT_KEY_LONG && ev->id == KI_EVT_ID_ENC) {
         s_set_editing = false;
-        s_bff_edit = false;
         s_set_confirm_until = 0;
         ki_ui_show(KI_VIEW_DOCK);
         return;
     }
 
     if (ev->type == KI_EVT_KEY_DOWN && ev->id == 0) {
-        if (s_bff_edit) {
-            s_bff_edit = false;
-            settings_render_all();
-            return;
-        }
         s_set_editing = false;
         s_set_confirm_until = 0;
         ki_ui_show(KI_VIEW_DOCK);
@@ -517,38 +468,30 @@ static void settings_on_event(const KI_EVENT_T *ev)
             ki_theme_toggle();
             ki_ui_apply_theme();
             settings_render_all();
+        } else if (it->type == 7) {
+            ki_lang_toggle();
+            ki_ui_set_title(KI_TR("设置", "Settings"));
+            settings_render_all();
         } else if (it->type == 4) {
             ki_leds_set_enabled(!ki_leds_get_enabled());
             settings_render_all();
         } else if (it->type == 6) {
             ki_qianwen_set_enabled(!ki_qianwen_is_enabled());
             settings_render_all();
-        } else if (it->type == 5) {
-            if (!s_bff_edit) {
-                bff_load_fields();
-                s_bff_edit = true;
-                ki_ui_hint(s_set_scr, "旋钮调当前段 · K6 下一段/保存 · K1 取消", 214);
-            } else if (s_bff_field < 3) {
-                s_bff_field++;
-            } else if (bff_save()) {
-                s_bff_edit = false;
-                ki_ui_hint(s_set_scr, "千问服务器已保存，正在重连…", 214);
-            } else {
-                ki_ui_hint(s_set_scr, "地址无效，请重试", 214);
-            }
-            settings_render_all();
         } else if (it->type == 2) {
             uint32_t now = lv_tick_get();
             if (s_set_confirm_until && (int32_t)(now - s_set_confirm_until) < 0) {
                 int rt;
-                ki_ui_hint(s_set_scr, "正在清除配网信息…", 214);
+                if (s_set_hint) {
+                    lv_label_set_text(s_set_hint, KI_TR("正在清除配网信息…", "Resetting Wi-Fi config..."));
+                }
                 PR_NOTICE("ki: settings: re-provision confirmed, tuya_iot_reset()");
                 rt = tuya_iot_reset(tuya_iot_client_get());
                 PR_NOTICE("ki: tuya_iot_reset rt:%d", rt);
                 s_set_confirm_until = 0;
             } else {
                 s_set_confirm_until = now + 4000;
-                lv_label_set_text(s_set_vals[s_set_sel], "再按一次确认");
+                lv_label_set_text(s_set_vals[s_set_sel], KI_TR("再按一次确认", "Press again"));
             }
         }
     }
@@ -594,7 +537,11 @@ static void build_settings(void)
         lv_obj_set_style_radius(s_set_bars[i], 2, LV_PART_INDICATOR);
     }
 
-    ki_ui_hint(s_set_scr, "旋钮调值 · K6 确认 · K1 返回", 214);
+    s_set_hint = lv_label_create(s_set_scr);
+    lv_obj_set_style_text_font(s_set_hint, KI_FONT_SMALL, 0);
+    lv_obj_set_style_text_color(s_set_hint, ki_col(KI_C_DIM), 0);
+    lv_label_set_text(s_set_hint, KI_TR("旋钮调值 · K6 确认 · K1 返回", "Knob Adjust · K6 OK · K1 Back"));
+    lv_obj_align(s_set_hint, LV_ALIGN_TOP_MID, 0, 214);
 }
 
 static KI_VIEW_DESC_T s_dock_desc = {

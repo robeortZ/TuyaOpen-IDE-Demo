@@ -1,6 +1,7 @@
-.build/
-dist/
+app_default.config
+
+# Host-side LVGL harness build output
+sim/.build/
 sim/dist/
-*.bin
-.DS_Store
-include/tuya_config_secrets.h
+# Real Tuya license for this board; see tuya_config_secrets.h.example.
+tuya_config_secrets.h

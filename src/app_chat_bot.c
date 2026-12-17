@@ -93,6 +93,32 @@ static bool tuya_answer_muted(void)
            (int32_t)(tal_system_get_millisecond() - sg_office_mute_until) < 0;
 }
 
+static volatile uint8_t sg_stop_pending;
+
+static void office_stop_player_work(void *arg)
+{
+    (void)arg;
+    sg_stop_pending = 0;
+    if (tuya_answer_muted()) {
+        ai_audio_player_stop(AI_AUDIO_PLAYER_ALL);
+    }
+}
+
+/* Always stop the player asynchronously on WORKQ_SYSTEM: AI_USER_EVT_PLAY_CTL_*
+ * runs on the ai_player thread (stopping synchronously deadlocks it), and
+ * AI_USER_EVT_PLAY_ALERT / ASR / TTS callbacks run on ai_client/ai_agent_output
+ * (blocking them stalls cloud ASR/TTS reception). */
+static void office_stop_player_async(void)
+{
+    if (sg_stop_pending) {
+        return;
+    }
+    sg_stop_pending = 1;
+    if (tal_workq_schedule(WORKQ_SYSTEM, office_stop_player_work, NULL) != OPRT_OK) {
+        sg_stop_pending = 0;
+    }
+}
+
 static void office_cut_agent(void)
 {
 #if defined(ENABLE_BUTTON) && (ENABLE_BUTTON == 1)
@@ -100,7 +126,7 @@ static void office_cut_agent(void)
      * input and sends AI_EVENT_CHAT_BREAK to the cloud agent. */
     ai_mode_handle_key(TDL_BUTTON_PRESS_SINGLE_CLICK, NULL);
 #endif
-    ai_audio_player_stop(AI_AUDIO_PLAYER_ALL);
+    office_stop_player_async();
 }
 #endif
 
@@ -271,7 +297,7 @@ static void __ai_chat_handle_event(AI_NOTIFY_EVENT_T *event)
         case AI_USER_EVT_TTS_START:
         case AI_USER_EVT_TTS_DATA: {
             if (tuya_answer_muted()) {
-                ai_audio_player_stop(AI_AUDIO_PLAYER_ALL);
+                office_stop_player_async();
             }
         } break;
         case AI_USER_EVT_TTS_STOP:
@@ -280,7 +306,8 @@ static void __ai_chat_handle_event(AI_NOTIFY_EVENT_T *event)
             break;
 
         /* Local alerts and music skills are queued by ai_chat_main before this
-         * callback runs; stop them so non-chat screens stay silent. */
+         * callback runs; stop them asynchronously so non-chat screens stay
+         * silent without deadlocking ai_player or blocking ai_client. */
         case AI_USER_EVT_PLAY_ALERT:
         case AI_USER_EVT_SKILL:
         case AI_USER_EVT_PLAY_CTL_PLAY:
@@ -288,15 +315,11 @@ static void __ai_chat_handle_event(AI_NOTIFY_EVENT_T *event)
         case AI_USER_EVT_PLAY_CTL_REPLAY:
         case AI_USER_EVT_PLAY_CTL_NEXT:
         case AI_USER_EVT_PLAY_CTL_PREV: {
-            /* Pool clicks are local WAV playback and emit PLAY_CTL_PLAY.
-             * Stopping the player from this callback deadlocks: the callback
-             * runs on the player thread, and ai_audio_player_stop() waits for
-             * that same thread. */
             if (event->type == AI_USER_EVT_PLAY_CTL_PLAY && ki_pool_sfx_guarded()) {
                 break;
             }
             if (tuya_answer_muted()) {
-                ai_audio_player_stop(AI_AUDIO_PLAYER_ALL);
+                office_stop_player_async();
                 ki_ui_clear_now_playing();
             }
         } break;
@@ -304,7 +327,7 @@ static void __ai_chat_handle_event(AI_NOTIFY_EVENT_T *event)
         case AI_USER_EVT_PLAY_CTL_END: {
             ki_ui_clear_now_playing();
             if (tuya_answer_muted()) {
-                ai_audio_player_stop(AI_AUDIO_PLAYER_ALL);
+                office_stop_player_async();
             }
         } break;
 #endif

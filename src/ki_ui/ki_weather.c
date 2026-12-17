@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "ki_ui.h"
+#include "ki_lang.h"
 #include "ki_theme.h"
 #include "netmgr.h"
 #include "tal_api.h"
@@ -22,6 +23,7 @@ static lv_obj_t *s_cond;
 static lv_obj_t *s_meta;
 static lv_obj_t *s_city;
 static lv_obj_t *s_sun;
+static lv_obj_t *s_hint;
 
 static char             s_city_cache[40];
 static int              s_cloud_temp = -999;
@@ -34,29 +36,29 @@ static const char *weather_name(int code)
     switch (code) {
     case TW_WEATHER_CLEAR:
     case TW_WEATHER_MOSTLY_CLEAR:
-        return "晴";
+        return KI_TR("晴", "Sunny");
     case TW_WEATHER_CLOUDY:
     case TW_WEATHER_PARTLY_CLOUDY:
-        return "多云";
+        return KI_TR("多云", "Cloudy");
     case TW_WEATHER_OVERCAST:
-        return "阴";
+        return KI_TR("阴", "Overcast");
     case TW_WEATHER_LIGHT_RAIN:
     case TW_WEATHER_MODERATE_RAIN:
     case TW_WEATHER_RAIN:
     case TW_WEATHER_SHOWER:
     case TW_WEATHER_LIGHT_SHOWER:
-        return "雨";
+        return KI_TR("雨", "Rain");
     case TW_WEATHER_SNOW_SHOWER:
     case TW_WEATHER_LIGHT_SNOW_SHOWER:
     case TW_WEATHER_MODERATE_SNOW:
     case TW_WEATHER_HEAVY_SNOW:
-        return "雪";
+        return KI_TR("雪", "Snow");
     case TW_WEATHER_HAZE:
     case TW_WEATHER_FOG:
-        return "雾霾";
+        return KI_TR("雾霾", "Haze");
     case TW_WEATHER_THUNDERSHOWER:
     case TW_WEATHER_THUNDER_AND_LIGHTNING:
-        return "雷阵雨";
+        return KI_TR("雷阵雨", "Storm");
     default:
         return NULL;
     }
@@ -146,11 +148,11 @@ static void refresh(void)
 
     const char *cond = weather_name(s_cloud_weather);
     if (cond == NULL) {
-        cond = "多云转晴";
+        cond = KI_TR("多云转晴", "Partly Cloudy");
         if (hour < 6 || hour >= 19) {
-            cond = "夜间晴朗";
+            cond = KI_TR("夜间晴朗", "Clear Night");
         } else if (hour >= 11 && hour < 15) {
-            cond = "暖阳舒适";
+            cond = KI_TR("暖阳舒适", "Warm & Sunny");
         }
     }
     lv_label_set_text(s_cond, cond);
@@ -159,24 +161,25 @@ static void refresh(void)
     if (s_city_cache[0]) {
         lv_label_set_text(s_city, s_city_cache);
     } else if (!wifi) {
-        lv_label_set_text(s_city, "定位待联网");
+        lv_label_set_text(s_city, KI_TR("定位待联网", "No Wi-Fi"));
     } else if (!cloud) {
-        lv_label_set_text(s_city, "定位同步中");
+        lv_label_set_text(s_city, KI_TR("定位同步中", "Syncing..."));
     } else if (s_fetch_state == 1U) {
-        lv_label_set_text(s_city, "定位中…");
+        lv_label_set_text(s_city, KI_TR("定位中…", "Locating..."));
     } else {
-        lv_label_set_text(s_city, "城市未知");
+        lv_label_set_text(s_city, KI_TR("城市未知", "Unknown"));
     }
     lv_obj_set_style_text_color(s_city, ki_col(KI_C_TEXT), 0);
 
     if (s_cloud_temp != -999) {
-        snprintf(buf, sizeof(buf), "%02d:%02d 云端天气", tm.tm_hour, tm.tm_min);
+        snprintf(buf, sizeof(buf), KI_TR("%02d:%02d 云端天气", "%02d:%02d Cloud"), tm.tm_hour, tm.tm_min);
     } else if (!wifi) {
-        snprintf(buf, sizeof(buf), "本地估算 · Wi-Fi 未连接");
+        snprintf(buf, sizeof(buf), "%s", KI_TR("本地估算 · Wi-Fi 未连接", "Estimated · No Wi-Fi"));
     } else if (!cloud) {
-        snprintf(buf, sizeof(buf), "本地估算 · 云端同步中");
+        snprintf(buf, sizeof(buf), "%s", KI_TR("本地估算 · 云端同步中", "Estimated · Syncing"));
     } else {
-        snprintf(buf, sizeof(buf), "%02d:%02d 更新 · 设备在线", tm.tm_hour, tm.tm_min);
+        snprintf(buf, sizeof(buf), KI_TR("%02d:%02d 更新 · 设备在线", "%02d:%02d Updated · Online"),
+                 tm.tm_hour, tm.tm_min);
     }
     lv_label_set_text(s_meta, buf);
     lv_obj_set_style_text_color(s_meta, ki_col(KI_C_DIM), 0);
@@ -187,6 +190,9 @@ static void refresh(void)
 static void on_enter(void)
 {
     lv_obj_set_style_bg_color(s_scr, ki_col(KI_C_BG), 0);
+    if (s_hint) {
+        lv_label_set_text(s_hint, KI_TR("K6 刷新 · K1 返回", "K6 Refresh · K1 Back"));
+    }
     maybe_fetch(lv_tick_get());
     refresh();
 }
@@ -254,7 +260,7 @@ static void build(void)
     lv_label_set_text(s_meta, "");
     lv_obj_set_pos(s_meta, 20, 110);
 
-    ki_ui_hint(s_scr, "K6 刷新 · K1 返回", 218);
+    s_hint = ki_ui_hint(s_scr, KI_TR("K6 刷新 · K1 返回", "K6 Refresh · K1 Back"), 218);
 }
 
 static KI_VIEW_DESC_T s_desc = {

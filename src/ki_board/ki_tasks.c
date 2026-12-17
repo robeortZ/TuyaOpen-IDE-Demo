@@ -9,6 +9,7 @@
  */
 
 #include "ki_tasks.h"
+#include "ki_lang.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -31,16 +32,16 @@ static void rel_time(int64_t ts, char *out, size_t n)
     int64_t now = (int64_t)tal_time_get_posix();
     int64_t d   = now > ts ? now - ts : 0;
     if (d < 60) {
-        snprintf(out, n, "%s", "刚刚");
+        snprintf(out, n, "%s", KI_TR("刚刚", "now"));
     } else if (d < 3600) {
-        snprintf(out, n, "%d 分钟前", (int)(d / 60));
+        snprintf(out, n, KI_TR("%d 分钟前", "%dm ago"), (int)(d / 60));
     } else if (d < 86400) {
-        snprintf(out, n, "%d 小时前", (int)(d / 3600));
+        snprintf(out, n, KI_TR("%d 小时前", "%dh ago"), (int)(d / 3600));
     } else {
-        snprintf(out, n, "%d 天前", (int)(d / 86400));
+        snprintf(out, n, KI_TR("%d 天前", "%dd ago"), (int)(d / 86400));
     }
 #else
-    snprintf(out, n, "%s", "刚刚");
+    snprintf(out, n, "%s", KI_TR("刚刚", "now"));
 #endif
 }
 

@@ -317,12 +317,11 @@ static void ensure_wifi_worker(void)
     if (s_ap_lock == NULL) {
         (void)tal_mutex_create_init(&s_ap_lock);
     }
-    THREAD_CFG_T cfg;
+    THREAD_CFG_T cfg = {0};
     THREAD_HANDLE th = NULL;
     cfg.stackDepth = 4096;
     cfg.priority   = 4;
     cfg.thrdname   = "ki_pool_wf";
-    cfg.psram_mode = 1;
     if (tal_thread_create_and_start(&th, NULL, NULL, pool_wifi_worker, NULL, &cfg) == OPRT_OK) {
         s_worker_started = 1;
     }

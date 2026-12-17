@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "ki_ui.h"
+#include "ki_lang.h"
 #include "ki_theme.h"
 
 #define G4 4
@@ -18,6 +19,8 @@ static lv_obj_t *s_cells[G4][G4];
 static lv_obj_t *s_labels[G4][G4];
 static lv_obj_t *s_score;
 static lv_obj_t *s_over;
+static lv_obj_t *s_over_lbl;
+static lv_obj_t *s_hint;
 static int       s_grid[G4][G4];
 static int       s_pts;
 static bool      s_dead;
@@ -80,7 +83,7 @@ static bool can_move(void)
 
 static void redraw(void)
 {
-    char buf[12];
+    char buf[24];
     for (int y = 0; y < G4; y++) {
         for (int x = 0; x < G4; x++) {
             int v = s_grid[y][x];
@@ -96,7 +99,7 @@ static void redraw(void)
             }
         }
     }
-    snprintf(buf, sizeof(buf), "分 %d", s_pts);
+    snprintf(buf, sizeof(buf), KI_TR("分 %d", "Score %d"), s_pts);
     lv_label_set_text(s_score, buf);
     if (s_dead) {
         lv_obj_clear_flag(s_over, LV_OBJ_FLAG_HIDDEN);
@@ -194,6 +197,12 @@ static void reset_game(void)
 static void on_enter(void)
 {
     lv_obj_set_style_bg_color(s_scr, ki_col(KI_C_BG), 0);
+    if (s_over_lbl) {
+        lv_label_set_text(s_over_lbl, KI_TR("游戏结束 · K6 再来", "Game Over · K6 Retry"));
+    }
+    if (s_hint) {
+        lv_label_set_text(s_hint, KI_TR("K2↑ K5↓ K4← K6→ · K1 退出", "K2↑ K5↓ K4← K6→ · K1 Exit"));
+    }
     reset_game();
 }
 
@@ -255,14 +264,14 @@ static void build(void)
     }
 
     s_over = ki_ui_card(s_scr, 60, 90, 200, 60, KI_C_CARD, KI_C_PURPLE);
-    lv_obj_t *ot = lv_label_create(s_over);
-    lv_obj_set_style_text_font(ot, KI_FONT_BODY, 0);
-    lv_obj_set_style_text_color(ot, ki_col(KI_C_TEXT), 0);
-    lv_label_set_text(ot, "游戏结束 · K6 再来");
-    lv_obj_center(ot);
+    s_over_lbl = lv_label_create(s_over);
+    lv_obj_set_style_text_font(s_over_lbl, KI_FONT_BODY, 0);
+    lv_obj_set_style_text_color(s_over_lbl, ki_col(KI_C_TEXT), 0);
+    lv_label_set_text(s_over_lbl, KI_TR("游戏结束 · K6 再来", "Game Over · K6 Retry"));
+    lv_obj_center(s_over_lbl);
     lv_obj_add_flag(s_over, LV_OBJ_FLAG_HIDDEN);
 
-    ki_ui_hint(s_scr, "K2↑ K5↓ K4← K6→ · K1 退出", 226);
+    s_hint = ki_ui_hint(s_scr, KI_TR("K2↑ K5↓ K4← K6→ · K1 退出", "K2↑ K5↓ K4← K6→ · K1 Exit"), 226);
 }
 
 static KI_VIEW_DESC_T s_desc = {

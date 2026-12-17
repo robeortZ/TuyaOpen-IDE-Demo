@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "ki_ui.h"
+#include "ki_lang.h"
 #include "ki_theme.h"
 #include "ai_manage_mode.h"
 #include "netmgr.h"
@@ -25,6 +26,7 @@ static lv_obj_t *s_foot;
 static lv_obj_t *s_empty;       /* shown only while the conversation is empty */
 static lv_obj_t *s_ai_bubble;   /* bubble receiving the current AI stream */
 static lv_obj_t *s_ai_label;
+static lv_obj_t *s_name;        /* header title */
 static lv_obj_t *s_state;       /* online / offline label */
 static bool      s_talking;
 
@@ -40,13 +42,13 @@ static void chat_refresh_online(void)
 
     if (wifi && cloud) {
         lv_obj_set_style_text_color(s_state, ki_col(KI_C_GREEN), 0);
-        lv_label_set_text(s_state, "在线 · 云已连接");
+        lv_label_set_text(s_state, KI_TR("在线 · 云已连接", "Online · Connected"));
     } else if (wifi) {
         lv_obj_set_style_text_color(s_state, ki_col(KI_C_YELLOW), 0);
-        lv_label_set_text(s_state, "Wi-Fi 已连 · 云离线");
+        lv_label_set_text(s_state, KI_TR("Wi-Fi 已连 · 云离线", "Wi-Fi OK · Cloud Off"));
     } else {
         lv_obj_set_style_text_color(s_state, ki_col(KI_C_RED), 0);
-        lv_label_set_text(s_state, "离线 · 未连网");
+        lv_label_set_text(s_state, KI_TR("离线 · 未连网", "Offline · No Wi-Fi"));
     }
 }
 
@@ -149,7 +151,7 @@ void ki_chat_receive(uint8_t who, const char *text, uint16_t len, bool new_bubbl
         /* Agent stream closed. Keep the bubble on screen, just stop appending. */
         s_ai_bubble = NULL;
         s_ai_label  = NULL;
-        set_foot("按住 K5 说话");
+        set_foot(KI_TR("按住 K5 说话", "Hold K5 to talk"));
         return;
     }
     if (text == NULL) {
@@ -173,10 +175,11 @@ void ki_chat_receive(uint8_t who, const char *text, uint16_t len, bool new_bubbl
         if (row) {
             lv_obj_scroll_to_view(row, LV_ANIM_OFF);
         }
-        set_foot("回复中…");
+        set_foot(KI_TR("回复中…", "Replying..."));
     } else {
         add_row(who, text);
-        set_foot(who == KI_CHAT_USER ? "识别完成，回答中…" : "回复中…");
+        set_foot(who == KI_CHAT_USER ? KI_TR("识别完成，回答中…", "Recognized, replying...")
+                                     : KI_TR("回复中…", "Replying..."));
     }
 }
 
@@ -190,7 +193,14 @@ static void set_foot(const char *text)
 static void chat_on_enter(void)
 {
     s_talking = false;
-    set_foot("按住 K5 说话 · 旋钮翻看记录");
+    if (s_name) {
+        lv_label_set_text(s_name, KI_TR("Kiro 小狗", "Kiro Dog"));
+    }
+    if (s_empty) {
+        lv_label_set_text(s_empty, KI_TR("还没有对话\n按住 K5 说话，松开发送",
+                                         "No messages yet\nHold K5 to speak, release to send"));
+    }
+    set_foot(KI_TR("按住 K5 说话 · 旋钮翻看记录", "Hold K5 talk · Knob scroll"));
     chat_refresh_online();
     uint32_t n = lv_obj_get_child_count(s_list);
     if (n > 0) {
@@ -228,7 +238,7 @@ static void chat_on_event(const KI_EVENT_T *ev)
         if (s_talking) {
             s_talking = false;
             ai_mode_handle_key(TDL_BUTTON_PRESS_SINGLE_CLICK, NULL);
-            set_foot("按住 K5 说话 · 旋钮翻看记录");
+            set_foot(KI_TR("按住 K5 说话 · 旋钮翻看记录", "Hold K5 talk · Knob scroll"));
         }
         ki_ui_show(KI_VIEW_DOCK);
         return;
@@ -244,7 +254,8 @@ static void chat_on_event(const KI_EVENT_T *ev)
     if ((ev->id == 4 || ev->id == 5) && ev->type == KI_EVT_KEY_LONG) {
         if (!s_talking) {
             s_talking = true;
-            set_foot("正在聆听… 松开发送");
+            set_foot(KI_TR("正在聆听… 松开发送", "Listening... Release to send"));
+            ki_ui_ensure_hold_mode();
             ai_mode_handle_key(TDL_BUTTON_LONG_PRESS_START, NULL);
         }
         return;
@@ -252,7 +263,7 @@ static void chat_on_event(const KI_EVENT_T *ev)
     if ((ev->id == 4 || ev->id == 5) && ev->type == KI_EVT_KEY_UP) {
         if (s_talking) {
             s_talking = false;
-            set_foot("识别中…");
+            set_foot(KI_TR("识别中…", "Recognizing..."));
             ai_mode_handle_key(TDL_BUTTON_PRESS_UP, NULL);
         }
         return;
@@ -281,16 +292,16 @@ static void build_chat(void)
     lv_obj_set_style_bg_opa(face, LV_OPA_COVER, 0);
     lv_obj_center(face);
 
-    lv_obj_t *name = lv_label_create(s_scr);
-    lv_obj_set_style_text_font(name, KI_FONT_BODY, 0);
-    lv_obj_set_style_text_color(name, ki_col(KI_C_TEXT), 0);
-    lv_label_set_text(name, "Kiro 小狗");
-    lv_obj_set_pos(name, 44, KI_STATUS_H + 7);
+    s_name = lv_label_create(s_scr);
+    lv_obj_set_style_text_font(s_name, KI_FONT_BODY, 0);
+    lv_obj_set_style_text_color(s_name, ki_col(KI_C_TEXT), 0);
+    lv_label_set_text(s_name, KI_TR("Kiro 小狗", "Kiro Dog"));
+    lv_obj_set_pos(s_name, 44, KI_STATUS_H + 7);
 
     s_state = lv_label_create(s_scr);
     lv_obj_set_style_text_font(s_state, KI_FONT_SMALL, 0);
     lv_obj_set_style_text_color(s_state, ki_col(KI_C_DIM), 0);
-    lv_label_set_text(s_state, "检测连接…");
+    lv_label_set_text(s_state, KI_TR("检测连接…", "Checking..."));
     lv_obj_set_pos(s_state, 44, KI_STATUS_H + 22);
 
     lv_obj_t *line = lv_obj_create(s_scr);

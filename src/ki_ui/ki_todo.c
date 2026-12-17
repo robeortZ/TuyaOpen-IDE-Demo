@@ -4,6 +4,7 @@
  */
 
 #include "ki_todo.h"
+#include "ki_lang.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -70,8 +71,154 @@ static void default_time_str(char *out, size_t n)
     if (tal_time_get_local_time_custom(0, &tm) == OPRT_OK && tm.tm_year >= 120) {
         snprintf(out, n, "%02d:%02d", tm.tm_hour, tm.tm_min);
     } else {
-        snprintf(out, n, "今日");
+        snprintf(out, n, "%s", KI_TR("今日", "Today"));
     }
+}
+
+static int parse_cn_num_prefix(const char *s, size_t *consumed)
+{
+    static const struct {
+        const char *str;
+        int         val;
+    } digits[] = {
+        {"零", 0}, {"一", 1}, {"二", 2}, {"两", 2}, {"三", 3}, {"四", 4},
+        {"五", 5}, {"六", 6}, {"七", 7}, {"八", 8}, {"九", 9},
+    };
+    size_t ten_len = strlen("十");
+    if (strncmp(s, "十", ten_len) == 0) {
+        int v = 10;
+        size_t off = ten_len;
+        for (size_t i = 1; i < sizeof(digits) / sizeof(digits[0]); i++) {
+            size_t dl = strlen(digits[i].str);
+            if (strncmp(s + off, digits[i].str, dl) == 0) {
+                v += digits[i].val;
+                off += dl;
+                break;
+            }
+        }
+        if (consumed) {
+            *consumed = off;
+        }
+        return v;
+    }
+    for (size_t i = 0; i < sizeof(digits) / sizeof(digits[0]); i++) {
+        size_t dl = strlen(digits[i].str);
+        if (strncmp(s, digits[i].str, dl) == 0) {
+            size_t off = dl;
+            int v = digits[i].val;
+            if (v >= 1 && v <= 5 && strncmp(s + off, "十", ten_len) == 0) {
+                v *= 10;
+                off += ten_len;
+                for (size_t j = 1; j < sizeof(digits) / sizeof(digits[0]); j++) {
+                    size_t dl2 = strlen(digits[j].str);
+                    if (strncmp(s + off, digits[j].str, dl2) == 0) {
+                        v += digits[j].val;
+                        off += dl2;
+                        break;
+                    }
+                }
+            }
+            if (consumed) {
+                *consumed = off;
+            }
+            return v;
+        }
+    }
+    return -1;
+}
+
+static bool extract_hm_from_text(const char *s, const POSIX_TM_S *now_tm, int *out_h, int *out_m)
+{
+    if (s == NULL || s[0] == '\0' || out_h == NULL || out_m == NULL) {
+        return false;
+    }
+    bool explicit_pm = (strstr(s, "下午") != NULL || strstr(s, "晚上") != NULL ||
+                        strstr(s, "傍晚") != NULL || strstr(s, "今晚") != NULL);
+    bool explicit_am = (strstr(s, "上午") != NULL || strstr(s, "早上") != NULL ||
+                        strstr(s, "凌晨") != NULL || strstr(s, "清晨") != NULL);
+
+    /* 1. Try HH:MM anywhere in string */
+    for (const char *p = s; *p; p++) {
+        if (*p == ':' && p > s && p[-1] >= '0' && p[-1] <= '9' && p[1] >= '0' && p[1] <= '9') {
+            const char *hs = p - 1;
+            if (hs > s && hs[-1] >= '0' && hs[-1] <= '9') {
+                hs--;
+            }
+            int h = -1, m = -1;
+            if (sscanf(hs, "%d:%d", &h, &m) == 2 && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+                if (explicit_pm && h >= 1 && h < 12) {
+                    h += 12;
+                }
+                *out_h = h;
+                *out_m = m;
+                return true;
+            }
+        }
+    }
+
+    /* 2. Try "<hour>点[半|一刻|三刻|<min>]" with Arabic or Chinese digits */
+    const char *dian = strstr(s, "点");
+    if (dian != NULL && dian > s) {
+        int h = -1;
+        int m = 0;
+        if (dian[-1] >= '0' && dian[-1] <= '9') {
+            const char *hs = dian - 1;
+            while (hs > s && hs[-1] >= '0' && hs[-1] <= '9') {
+                hs--;
+            }
+            if (sscanf(hs, "%d", &h) != 1 || h < 0 || h > 23) {
+                h = -1;
+            }
+        } else {
+            const char *start = (dian - s > 9) ? (dian - 9) : s;
+            for (const char *p = start; p < dian; p++) {
+                size_t used = 0;
+                int v = parse_cn_num_prefix(p, &used);
+                if (v >= 0 && v <= 23 && p + used == dian) {
+                    h = v;
+                    break;
+                }
+            }
+        }
+        if (h >= 0) {
+            const char *after = dian + strlen("点");
+            if (strncmp(after, "半", strlen("半")) == 0) {
+                m = 30;
+            } else if (strncmp(after, "一刻", strlen("一刻")) == 0) {
+                m = 15;
+            } else if (strncmp(after, "三刻", strlen("三刻")) == 0) {
+                m = 45;
+            } else if (after[0] >= '0' && after[0] <= '9') {
+                int tmp_m = 0;
+                if (sscanf(after, "%d", &tmp_m) == 1 && tmp_m >= 0 && tmp_m <= 59) {
+                    m = tmp_m;
+                }
+            } else {
+                const char *mp = after;
+                if (strncmp(mp, "零", strlen("零")) == 0) {
+                    mp += strlen("零");
+                }
+                int cv = parse_cn_num_prefix(mp, NULL);
+                if (cv >= 0 && cv <= 59) {
+                    m = cv;
+                }
+            }
+
+            if (explicit_pm && h >= 1 && h < 12) {
+                h += 12;
+            } else if (!explicit_am && !explicit_pm && h >= 1 && h < 12 &&
+                       now_tm != NULL && now_tm->tm_year >= 120) {
+                int now_min = now_tm->tm_hour * 60 + now_tm->tm_min;
+                if (h * 60 + m <= now_min && (h + 12) * 60 + m > now_min) {
+                    h += 12;
+                }
+            }
+            *out_h = h;
+            *out_m = m;
+            return true;
+        }
+    }
+    return false;
 }
 
 static bool parse_todo_time(const char *s, const POSIX_TM_S *now_tm, int *out_sec, bool *out_past_day)
@@ -128,30 +275,10 @@ static bool parse_todo_time(const char *s, const POSIX_TM_S *now_tm, int *out_se
         }
     }
 
-    /* Fallback: Chinese "HH点MM" / "HH点半" / "HH点" */
-    const char *dian = strstr(s, "点");
-    if (dian != NULL && dian > s) {
-        const char *hs = dian - 1;
-        while (hs > s && hs[-1] >= '0' && hs[-1] <= '9') {
-            hs--;
-        }
-        int h = -1, m = 0;
-        if (sscanf(hs, "%d", &h) == 1 && h >= 0 && h <= 23) {
-            const char *after = dian + strlen("点");
-            if (strncmp(after, "半", strlen("半")) == 0) {
-                m = 30;
-            } else {
-                int tmp_m = 0;
-                if (sscanf(after, "%d", &tmp_m) == 1 && tmp_m >= 0 && tmp_m <= 59) {
-                    m = tmp_m;
-                }
-            }
-            if ((strstr(s, "下午") != NULL || strstr(s, "晚上") != NULL) && h >= 1 && h < 12) {
-                h += 12;
-            }
-            *out_sec = h * 3600 + m * 60;
-            return true;
-        }
+    int h = 0, m = 0;
+    if (extract_hm_from_text(s, now_tm, &h, &m)) {
+        *out_sec = h * 3600 + m * 60;
+        return true;
     }
     return false;
 }
@@ -212,7 +339,8 @@ static void todo_remind_timer_cb(TIMER_ID timer_id, void *arg)
         if (delta >= 0 && delta < 120) {
             it->reminded = 1U;
             todo_save_locked();
-            snprintf(s_rem_msg, sizeof(s_rem_msg), "提醒：%s (%s)", it->content, it->time);
+            snprintf(s_rem_msg, sizeof(s_rem_msg), KI_TR("提醒：%s (%s)", "Reminder: %s (%s)"),
+                     it->content, it->time);
             s_rem_pending = 1U;
             s_rem_active_until = tal_system_get_millisecond() + 15000U;
             job = (ki_todo_rem_job_t *)tal_malloc(sizeof(ki_todo_rem_job_t));
@@ -344,9 +472,20 @@ uint32_t ki_todo_add(const char *content, const char *time_str)
         }
         it->id = id;
         snprintf(it->content, sizeof(it->content), "%s", content);
+        POSIX_TM_S now_tm;
+        memset(&now_tm, 0, sizeof(now_tm));
+        (void)tal_time_get_local_time_custom(0, &now_tm);
+        int eh = 0, em = 0;
         if (time_str != NULL && time_str[0] != '\0') {
-            snprintf(it->time, sizeof(it->time), "%s", time_str);
+            if (strchr(time_str, ':') == NULL && extract_hm_from_text(time_str, &now_tm, &eh, &em)) {
+                snprintf(it->time, sizeof(it->time), "%02d:%02d", eh, em);
+            } else {
+                snprintf(it->time, sizeof(it->time), "%s", time_str);
+            }
             it->reminded = 0U; /* Explicit time: arm the 1s reminder timer. */
+        } else if (extract_hm_from_text(content, &now_tm, &eh, &em)) {
+            snprintf(it->time, sizeof(it->time), "%02d:%02d", eh, em);
+            it->reminded = 0U;
         } else {
             default_time_str(it->time, sizeof(it->time));
             it->reminded = 1U; /* No scheduled reminder time: don't alarm immediately. */

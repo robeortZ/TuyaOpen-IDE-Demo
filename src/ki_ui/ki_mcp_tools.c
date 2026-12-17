@@ -206,16 +206,18 @@ static OPERATE_RET __ki_mcp_tools_register(void)
         "self.ki_board.todo_add",
         "Add a new Todo item to the ki-board local Todo list (待办事项).\n"
         "Use when the user wants to create/add a todo, reminder, or task (添加待办/新建待办/提醒我).\n"
-        "IMPORTANT: Extract ONLY the concise core task title for 'content' — strip time phrases and filler words "
-        "like '一分钟后', '提醒我', '帮我记一下' (e.g. '一分钟后提醒我提交PPT' -> content='提交PPT', delay_seconds=60).\n"
+        "IMPORTANT RULES:\n"
+        "1. 'content' MUST be ONLY the concise core task action — NEVER include time words or '提醒/提醒我/帮我记一下'.\n"
+        "2. For absolute times (e.g. '6点半提醒我点外卖' or '晚上8点开会'), ALWAYS put 24-hour HH:MM in 'time' (e.g. time='18:30', content='点外卖'; time='20:00', content='开会').\n"
+        "3. For relative times (e.g. '一分钟后提醒我提交PPT'), put seconds in 'delay_seconds' (e.g. delay_seconds=60, content='提交PPT').\n"
         "Parameters:\n"
-        "- content (string): Concise core task title ONLY (no time/reminder filler words).\n"
-        "- time (string, optional): Absolute 24-hour HH:MM time (e.g. \"17:50\"). Leave empty if using delay_seconds.\n"
-        "- delay_seconds (int, optional): Relative countdown in seconds (e.g. 60 for 1 minute later, 300 for 5 minutes later). Prefer this for relative times.",
+        "- content (string): Concise core task title ONLY (no time/reminder filler words, e.g. '点外卖', '提交PPT').\n"
+        "- time (string, optional): Absolute 24-hour HH:MM time (e.g. \"18:30\"). Required when user mentions a clock time.\n"
+        "- delay_seconds (int, optional): Relative countdown in seconds (e.g. 60 for 1 minute later, 300 for 5 minutes later).",
         __ki_mcp_todo_add,
         NULL,
-        MCP_PROP_STR("content", "Concise core task title only, e.g. 提交PPT"),
-        MCP_PROP_STR_DEF("time", "Absolute 24-hour HH:MM time, e.g. 17:50", ""),
+        MCP_PROP_STR("content", "Concise core task title only without time words, e.g. 点外卖"),
+        MCP_PROP_STR_DEF("time", "Absolute 24-hour HH:MM clock time, e.g. 18:30", ""),
         MCP_PROP_INT_DEF_RANGE("delay_seconds", "Relative delay in seconds from now (0 if absolute time)", 0, 0, 86400)
     ), err);
 

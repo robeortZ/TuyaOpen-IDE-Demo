@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "ki_ui.h"
+#include "ki_lang.h"
 #include "ki_theme.h"
 #include "ki_todo.h"
 #include "ai_manage_mode.h"
@@ -122,7 +123,7 @@ static void refresh_list(void)
 
     if (s_head_stat) {
         char buf[32];
-        snprintf(buf, sizeof(buf), "待办 %d / 共 %d", pending, n);
+        snprintf(buf, sizeof(buf), KI_TR("待办 %d / 共 %d", "%d left / %d"), pending, n);
         lv_label_set_text(s_head_stat, buf);
     }
 
@@ -166,13 +167,13 @@ static void refresh_list(void)
         }
         char meta[40];
         if (items[i].done) {
-            snprintf(meta, sizeof(meta), "%s · 完成", short_t);
+            snprintf(meta, sizeof(meta), KI_TR("%s · 完成", "%s · Done"), short_t);
             lv_obj_set_style_text_color(r->meta, ki_col(acc), 0);
         } else if (overdue) {
-            snprintf(meta, sizeof(meta), "%s · 超时", short_t);
+            snprintf(meta, sizeof(meta), KI_TR("%s · 超时", "%s · Overdue"), short_t);
             lv_obj_set_style_text_color(r->meta, ki_col(KI_C_DIM), 0);
         } else {
-            snprintf(meta, sizeof(meta), "%s · 待办", short_t);
+            snprintf(meta, sizeof(meta), KI_TR("%s · 待办", "%s · Todo"), short_t);
             lv_obj_set_style_text_color(r->meta, ki_col(KI_C_DIM), 0);
         }
         lv_label_set_text(r->meta, meta);
@@ -192,9 +193,18 @@ static void refresh_list(void)
 static void todo_on_enter(void)
 {
     s_talking = false;
+    if (s_head_title) {
+        lv_label_set_text(s_head_title, KI_TR("待办清单", "Todo List"));
+    }
+    if (s_empty) {
+        lv_label_set_text(s_empty,
+                          KI_TR("暂无待办事项\n长按 K5 语音说「帮我添加待办…」",
+                                "No todos yet\nHold K5 and say \"Add a todo...\""));
+    }
     apply_colors();
     refresh_list();
-    set_foot("长按K5语音创建/管理 · K6完成 · K4删除 · K1返回");
+    set_foot(KI_TR("长按K5语音创建/管理 · K6完成 · K4删除 · K1返回",
+                   "Hold K5 voice · K6 done · K4 del · K1 back"));
 }
 
 static void todo_on_tick(uint32_t now_ms)
@@ -239,7 +249,8 @@ static void todo_on_event(const KI_EVENT_T *ev)
     if (ev->id == 4 && ev->type == KI_EVT_KEY_LONG) {
         if (!s_talking) {
             s_talking = true;
-            set_foot("正在聆听… 松开发送");
+            set_foot(KI_TR("正在聆听… 松开发送", "Listening... Release to send"));
+            ki_ui_ensure_hold_mode();
             ai_mode_handle_key(TDL_BUTTON_LONG_PRESS_START, NULL);
         }
         return;
@@ -247,7 +258,7 @@ static void todo_on_event(const KI_EVENT_T *ev)
     if (ev->id == 4 && ev->type == KI_EVT_KEY_UP) {
         if (s_talking) {
             s_talking = false;
-            set_foot("识别中… 稍候自动刷新");
+            set_foot(KI_TR("识别中… 稍候自动刷新", "Recognizing... Auto refresh"));
             ai_mode_handle_key(TDL_BUTTON_PRESS_UP, NULL);
         }
         return;

@@ -104,6 +104,24 @@ bool ki_qianwen_answer_pop(char *out, uint16_t max, bool *ok);
  */
 bool ki_qianwen_busy(void);
 
+/** True while @p session_id has a question currently in flight. */
+bool ki_qianwen_session_busy(const char *session_id);
+
+typedef struct {
+    char q[160];
+    char a[KI_ANS_LEN_MAX];
+    bool running;
+} ki_qw_turn_t;
+
+/** Ask the worker thread to fetch the latest turn for @p session_id. */
+void ki_qianwen_fetch_history(const char *session_id);
+
+/** Copies the cached latest turn for @p session_id; false if none cached yet. */
+bool ki_qianwen_get_history(const char *session_id, ki_qw_turn_t *out);
+
+/** Bumps whenever any session's cached turn updates. */
+uint32_t ki_qianwen_history_version(void);
+
 #ifdef __cplusplus
 }
 #endif

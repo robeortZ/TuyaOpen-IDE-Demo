@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "ki_ui.h"
+#include "ki_lang.h"
 #include "ki_theme.h"
 #include "ki_tasks.h"
 #include "ki_todo.h"
@@ -57,18 +58,18 @@ static void rail_time(const char *src, char *out, size_t n)
 {
     int v = 0;
     if (src == NULL || src[0] == '\0') {
-        snprintf(out, n, "已完成");
+        snprintf(out, n, "%s", KI_TR("已完成", "Done"));
         return;
     }
-    if (strstr(src, "分钟") != NULL) {
+    if (strstr(src, "分钟") != NULL || strstr(src, "m ago") != NULL) {
         sscanf(src, "%d", &v);
-        snprintf(out, n, "%d分", v);
-    } else if (strstr(src, "小时") != NULL) {
+        snprintf(out, n, KI_TR("%d分", "%dm"), v);
+    } else if (strstr(src, "小时") != NULL || strstr(src, "h ago") != NULL) {
         sscanf(src, "%d", &v);
-        snprintf(out, n, "%d时", v);
-    } else if (strstr(src, "天") != NULL) {
+        snprintf(out, n, KI_TR("%d时", "%dh"), v);
+    } else if (strstr(src, "天") != NULL || strstr(src, "d ago") != NULL) {
         sscanf(src, "%d", &v);
-        snprintf(out, n, "%d天", v);
+        snprintf(out, n, KI_TR("%d天", "%dd"), v);
     } else {
         snprintf(out, n, "%s", src);
     }
@@ -99,20 +100,33 @@ static void home_refresh_rail_foot(void)
         return;
     }
     if (!ki_qianwen_is_enabled()) {
-        lv_label_set_text(s_rail_foot, "长按K5对话创建待办 · 旋钮切换 · 短按标记完成");
+        lv_label_set_text(s_rail_foot,
+                          KI_TR("长按K5对话创建待办 · 旋钮切换 · 短按标记完成",
+                                "Hold K5 voice todo · Knob select · Tap done"));
         return;
     }
     ki_ui_wifi_ssid(ssid, sizeof(ssid));
     ki_qianwen_get_endpoint(ep, sizeof(ep));
 
     if (ssid[0] && ep[0]) {
-        snprintf(buf, sizeof(buf), "旋转切换 · 短按查看 · WiFi %s · BFF %s", ssid, ep);
+        snprintf(buf, sizeof(buf),
+                 KI_TR("旋转切换 · 短按查看 · WiFi %s · BFF %s",
+                       "Knob select · Tap open · WiFi %s · BFF %s"),
+                 ssid, ep);
     } else if (ssid[0]) {
-        snprintf(buf, sizeof(buf), "旋转切换 · 短按查看 · WiFi %s", ssid);
+        snprintf(buf, sizeof(buf),
+                 KI_TR("旋转切换 · 短按查看 · WiFi %s",
+                       "Knob select · Tap open · WiFi %s"),
+                 ssid);
     } else if (ep[0]) {
-        snprintf(buf, sizeof(buf), "旋转切换 · 短按查看 · BFF %s · 未连 WiFi", ep);
+        snprintf(buf, sizeof(buf),
+                 KI_TR("旋转切换 · 短按查看 · BFF %s · 未连 WiFi",
+                       "Knob select · Tap open · BFF %s · No WiFi"),
+                 ep);
     } else {
-        snprintf(buf, sizeof(buf), "旋转切换 · 短按查看 · 未连 WiFi");
+        snprintf(buf, sizeof(buf),
+                 KI_TR("旋转切换 · 短按查看 · 未连 WiFi",
+                       "Knob select · Tap open · No WiFi"));
     }
     lv_label_set_text(s_rail_foot, buf);
 }
@@ -138,6 +152,9 @@ static bool     s_k6_long;    /* long-press K6 opens chat instead of task */
 
 static const char *const s_act_text[7] = {
     "", "尾巴摇摇~", "吐舌头", "汪！汪！", "转圈圈~", "歪头~", "跳一个！",
+};
+static const char *const s_act_text_en[7] = {
+    "", "Wag tail~", "Blep~", "Woof!", "Spin~", "Head tilt~", "Jump!",
 };
 
 /* ---- rail ---- */
@@ -205,7 +222,7 @@ void ki_home_refresh_tasks(void)
             s_sel = count > 0 ? count - 1 : 0;
         }
         if (s_rail_title) {
-            lv_label_set_text(s_rail_title, "待办事项");
+            lv_label_set_text(s_rail_title, KI_TR("待办事项", "Todo"));
         }
 
         ki_todo_item_t items[KI_TODO_MAX];
@@ -259,13 +276,13 @@ void ki_home_refresh_tasks(void)
             }
             lv_obj_set_pos(r->time, 70, 3);
             lv_obj_set_width(r->time, 36);
-            lv_label_set_text(r->time, items[i].done ? "完成" : short_t);
+            lv_label_set_text(r->time, items[i].done ? KI_TR("完成", "Done") : short_t);
             lv_obj_set_style_text_color(r->time, ki_col(items[i].done ? acc : KI_C_DIM), 0);
         }
 
         if (s_empty) {
             if (n == 0) {
-                lv_label_set_text(s_empty, "暂无待办\n长按K5说话创建");
+                lv_label_set_text(s_empty, KI_TR("暂无待办\n长按K5说话创建", "No todos\nHold K5 to add"));
                 lv_obj_clear_flag(s_empty, LV_OBJ_FLAG_HIDDEN);
             } else {
                 lv_obj_add_flag(s_empty, LV_OBJ_FLAG_HIDDEN);
@@ -292,7 +309,7 @@ void ki_home_refresh_tasks(void)
         s_sel = count > 0 ? count - 1 : 0;
     }
     if (s_rail_title) {
-        lv_label_set_text(s_rail_title, "千问办公");
+        lv_label_set_text(s_rail_title, KI_TR("千问办公", "Qwen"));
     }
 
     for (int i = 0; i < KI_HOME_ROWS_MAX; i++) {
@@ -324,7 +341,7 @@ void ki_home_refresh_tasks(void)
 
         bool running = (t->state == KI_TASK_RUNNING);
         if (running) {
-            lv_label_set_text(r->time, "处理");
+            lv_label_set_text(r->time, KI_TR("处理", "Run"));
             lv_obj_add_flag(r->dot, LV_OBJ_FLAG_HIDDEN);
             lv_obj_clear_flag(r->pill, LV_OBJ_FLAG_HIDDEN);
         } else {
@@ -393,8 +410,11 @@ static void home_apply_theme_colors(void)
     }
     if (s_hint) {
         lv_obj_set_style_text_color(s_hint, ki_col(KI_C_DIM), 0);
-        lv_label_set_text(s_hint, todo_mode ? "长按K5 语音对话 · 长按旋钮 程序坞"
-                                            : "长按旋钮 程序坞 · 长按K6 聊天 · K6 查看");
+        lv_label_set_text(s_hint,
+                          todo_mode ? KI_TR("长按K5 语音对话 · 长按旋钮 程序坞",
+                                            "Hold K5 Voice · Hold Knob Dock")
+                                    : KI_TR("长按旋钮 程序坞 · 长按K6 聊天 · K6 查看",
+                                            "Hold Knob Dock · Hold K6 Chat · K6 Open"));
     }
     if (s_rail_foot) {
         lv_obj_set_style_text_color(
@@ -585,7 +605,7 @@ static void start_act(uint8_t act)
     }
 
     if (s_bubble) {
-        lv_label_set_text(s_bubble_label, s_act_text[act]);
+        lv_label_set_text(s_bubble_label, ki_lang_is_en() ? s_act_text_en[act] : s_act_text[act]);
         lv_obj_clear_flag(s_bubble, LV_OBJ_FLAG_HIDDEN);
         s_bubble_until = s_last_now + 1300;
     }
@@ -613,13 +633,15 @@ static void home_bubble(const char *text, uint32_t ms)
 void ki_home_office_sent(const char *text)
 {
     (void)text;
-    home_bubble("已发送千问办公", 1600);
+    home_bubble(KI_TR("已发送千问办公", "Sent to Qwen"), 1600);
 }
 
 void ki_home_office_answer(const char *text, bool ok)
 {
     (void)text;
-    home_bubble(ok ? "千问办公已回复" : "千问办公未连接", 2200);
+    home_bubble(ok ? KI_TR("千问办公已回复", "Qwen replied")
+                   : KI_TR("千问办公未连接", "Qwen offline"),
+                2200);
 }
 
 static void anim_pi8(uint32_t dt, uint32_t dur, int32_t amp, int32_t *out)
@@ -884,10 +906,11 @@ static void home_on_event(const KI_EVENT_T *ev)
                 s_k5_talking = true;
                 if (ki_qianwen_is_enabled()) {
                     ki_ui_office_listen(true);
-                    home_bubble("正在聆听(千问)…", 15000);
+                    home_bubble(KI_TR("正在聆听(千问)…", "Listening (Qwen)..."), 15000);
                 } else {
-                    home_bubble("正在聆听… 松开发送", 15000);
+                    home_bubble(KI_TR("正在聆听… 松开发送", "Listening... Release"), 15000);
                 }
+                ki_ui_ensure_hold_mode();
                 ai_mode_handle_key(TDL_BUTTON_LONG_PRESS_START, NULL);
             }
             return;
@@ -895,7 +918,9 @@ static void home_on_event(const KI_EVENT_T *ev)
         if (ev->type == KI_EVT_KEY_UP) {
             if (s_k5_talking) {
                 s_k5_talking = false;
-                home_bubble(ki_qianwen_is_enabled() ? "发送千问中…" : "识别中…", 3000);
+                home_bubble(ki_qianwen_is_enabled() ? KI_TR("发送千问中…", "Sending...")
+                                                    : KI_TR("识别中…", "Recognizing..."),
+                            3000);
                 ai_mode_handle_key(TDL_BUTTON_PRESS_UP, NULL);
             } else if (!s_k5_long) {
                 start_act(5);

@@ -24,48 +24,30 @@
 #define KI_LEDS_PWR_PIN            TUYA_GPIO_NUM_18
 #define KI_KV_RGB                  "ki_rgb_on"
 
-/* 7-LED always-on breathing parameters (brightness 0..255). */
-#define KI_BREATH_MIN_VAL          8U
-#define KI_BREATH_MAX_VAL          60U
+/* Brightness & timing parameters (0..255). */
 #define KI_LED_RIPPLE_VAL          64U
-
-#define KI_BREATH_FRAME_MS         32U
-#define KI_BREATH_CYCLE_MS         2400U
-#define KI_BREATH_CYCLES_PER_COLOR 3U
-#define KI_RIPPLE_MS               480U
+#define KI_GUIDE_FRAME_MS          32U
+#define KI_RIPPLE_MS               360U
 #define KI_KEYS_N                  6U
 
-/* Logical K1..K6 + ENC -> physical chain index (v0.3 swaps positions 3/4). */
-static const uint8_t s_chain[KI_LEDS_COUNT] = {0, 1, 2, 4, 3, 5, 6};
+/* Physical LED chain index -> logical key id (0..5 = K1..K6, 6 = ENC).
+ * PCB 2x3 snake routing: top row L->R (K1,K2,K3), bottom row R->L (K6,K5,K4). */
+static const uint8_t s_chain[KI_LEDS_COUNT] = {0, 1, 2, 5, 4, 3, 6};
 
 /* 2x3 key grid for K1..K6 (logical ids 0..5). */
 static const int8_t s_gx[KI_KEYS_N] = {0, 1, 2, 0, 1, 2};
 static const int8_t s_gy[KI_KEYS_N] = {0, 0, 0, 1, 1, 1};
-
-/* Distinct hues cycled every KI_BREATH_CYCLES_PER_COLOR breathing rounds. */
-static const uint16_t s_palette_hues[] = {
-    195U, /* ice cyan */
-    275U, /* violet */
-    340U, /* coral pink */
-    145U, /* mint green */
-    38U,  /* warm amber */
-    225U, /* royal blue */
-    305U, /* magenta */
-};
-#define KI_PALETTE_N (sizeof(s_palette_hues) / sizeof(s_palette_hues[0]))
 
 static bool           s_ok;
 static bool           s_enabled;
 static PIXEL_HANDLE_T s_px;
 static PIXEL_COLOR_T  s_buf[KI_LEDS_COUNT];
 
-static uint8_t  s_color_idx;
-static uint8_t  s_breath_rounds;
-static uint32_t s_breath_t0;
-static uint32_t s_breath_last_ms;
+static uint32_t s_guide_last_ms;
 static uint8_t  s_ripple_src = 0xFF;
 static uint16_t s_ripple_hue;
 static uint32_t s_ripple_t0;
+static uint8_t  s_guide_mask;
 
 static void hsv_to_rgb(uint16_t hue_deg, uint8_t val, uint8_t *r, uint8_t *g, uint8_t *b)
 {
@@ -126,36 +108,29 @@ static void clear_all(void)
     memset(s_buf, 0, sizeof(s_buf));
 }
 
-static void paint_breathing(uint32_t now_ms)
+static void paint_guide(uint32_t now_ms)
 {
-    int32_t diff = (int32_t)(now_ms - s_breath_t0);
-    if (diff < 0) {
-        s_breath_t0 = now_ms;
-        diff = 0;
+    clear_all();
+
+    if (s_guide_mask & KI_LED_GUIDE_BACK) {
+        /* K1 (id 0): white steady guide */
+        set_logical(0, 52U, 52U, 52U);
     }
-    uint32_t elapsed = (uint32_t)diff;
-    if (elapsed >= KI_BREATH_CYCLE_MS) {
-        s_breath_t0 = now_ms;
-        elapsed = 0U;
-        s_breath_rounds++;
-        if (s_breath_rounds >= KI_BREATH_CYCLES_PER_COLOR) {
-            s_breath_rounds = 0U;
-            s_color_idx = (uint8_t)((s_color_idx + 1U) % KI_PALETTE_N);
+    if (s_guide_mask & KI_LED_GUIDE_CONFIRM) {
+        /* K6 (id 5): pink steady guide */
+        set_logical(5, 68U, 16U, 36U);
+    }
+    if (s_guide_mask & KI_LED_GUIDE_VOICE) {
+        /* K5 (id 4): green blinking guide (~1s period) */
+        uint32_t phase = now_ms % 1000U;
+        uint8_t  gv;
+        if (phase < 450U) {
+            gv = (phase < 70U) ? (uint8_t)(4U + phase * 68U / 70U)
+                               : (phase > 380U ? (uint8_t)(4U + (450U - phase) * 68U / 70U) : 72U);
+        } else {
+            gv = 0U;
         }
-    }
-
-    /* Smooth inhale/exhale wave in [0.0, 1.0] using cubic smoothstep. */
-    float p = (float)elapsed / (float)KI_BREATH_CYCLE_MS;
-    float t = (p < 0.5f) ? (p * 2.0f) : ((1.0f - p) * 2.0f);
-    float wave = t * t * (3.0f - 2.0f * t);
-
-    uint8_t val = (uint8_t)(KI_BREATH_MIN_VAL +
-                            (uint8_t)((float)(KI_BREATH_MAX_VAL - KI_BREATH_MIN_VAL) * wave + 0.5f));
-    uint8_t r, g, b;
-    hsv_to_rgb(s_palette_hues[s_color_idx], val, &r, &g, &b);
-
-    for (uint8_t i = 0; i < KI_LEDS_COUNT; i++) {
-        set_logical(i, r, g, b);
+        set_logical(4, 0U, gv, gv / 8U);
     }
     paint();
 }
@@ -178,8 +153,8 @@ static void paint_ripple(uint32_t now_ms)
     uint32_t elapsed = now_ms - s_ripple_t0;
     if (elapsed >= KI_RIPPLE_MS || s_ripple_src >= KI_KEYS_N) {
         s_ripple_src = 0xFF;
-        s_breath_last_ms = now_ms;
-        paint_breathing(now_ms);
+        s_guide_last_ms = now_ms;
+        paint_guide(now_ms);
         return;
     }
 
@@ -260,13 +235,10 @@ OPERATE_RET ki_leds_init(void)
 
     memset(s_buf, 0, sizeof(s_buf));
     s_ok = true;
-    s_color_idx = 0;
-    s_breath_rounds = 0;
-    s_breath_t0 = tal_system_get_millisecond();
-    s_breath_last_ms = s_breath_t0;
+    s_guide_last_ms = tal_system_get_millisecond();
     s_ripple_src = 0xFF;
     if (s_enabled) {
-        paint_breathing(s_breath_t0);
+        paint_guide(s_guide_last_ms);
     } else {
         paint();
     }
@@ -282,12 +254,9 @@ void ki_leds_set_enabled(bool on)
     pwr_on(on);
     if (on) {
         tal_system_sleep(20);
-        s_color_idx = 0;
-        s_breath_rounds = 0;
-        s_breath_t0 = tal_system_get_millisecond();
-        s_breath_last_ms = s_breath_t0;
+        s_guide_last_ms = tal_system_get_millisecond();
         s_ripple_src = 0xFF;
-        paint_breathing(s_breath_t0);
+        paint_guide(s_guide_last_ms);
     } else {
         memset(s_buf, 0, sizeof(s_buf));
         paint();
@@ -299,6 +268,16 @@ bool ki_leds_get_enabled(void)
     return s_enabled;
 }
 
+void ki_leds_set_guide(uint8_t mask)
+{
+    s_guide_mask = mask;
+    if (s_ok && s_enabled && s_ripple_src == 0xFF) {
+        uint32_t now = tal_system_get_millisecond();
+        s_guide_last_ms = now;
+        paint_guide(now);
+    }
+}
+
 void ki_leds_key_flash(uint8_t id)
 {
     if (!s_ok || !s_enabled) {
@@ -306,20 +285,15 @@ void ki_leds_key_flash(uint8_t id)
     }
     if (id < KI_KEYS_N) {
         s_ripple_src = id;
-        s_ripple_hue = (uint16_t)((s_palette_hues[s_color_idx] + 180U) % 360U);
+        s_ripple_hue = (id == 4) ? 130U : ((id == 5) ? 335U : 195U);
         s_ripple_t0 = tal_system_get_millisecond();
         paint_ripple(s_ripple_t0);
         return;
     }
-    /* Encoder press: brief complementary pulse, then resume breathing. */
     if (id == 6) {
-        uint8_t r, g, b;
-        uint16_t pulse_hue = (uint16_t)((s_palette_hues[s_color_idx] + 180U) % 360U);
-        hsv_to_rgb(pulse_hue, KI_LED_RIPPLE_VAL, &r, &g, &b);
-        set_logical(6, r, g, b);
+        set_logical(6, 48U, 48U, 48U);
         paint();
         s_ripple_t0 = tal_system_get_millisecond();
-        /* Reuse ripple timer as a short hold before breathing resumes. */
         s_ripple_src = KI_KEYS_N; /* sentinel: enc-only pulse */
     }
 }
@@ -335,18 +309,17 @@ void ki_leds_tick(uint32_t now_ms)
         return;
     }
     if (s_ripple_src == KI_KEYS_N) {
-        /* Short encoder pulse window (~120 ms). */
         if ((int32_t)(now_ms - s_ripple_t0) >= 120) {
             s_ripple_src = 0xFF;
-            s_breath_last_ms = now_ms;
-            paint_breathing(now_ms);
+            s_guide_last_ms = now_ms;
+            paint_guide(now_ms);
         }
         return;
     }
 
-    if ((uint32_t)(now_ms - s_breath_last_ms) >= KI_BREATH_FRAME_MS) {
-        s_breath_last_ms = now_ms;
-        paint_breathing(now_ms);
+    if ((uint32_t)(now_ms - s_guide_last_ms) >= KI_GUIDE_FRAME_MS) {
+        s_guide_last_ms = now_ms;
+        paint_guide(now_ms);
     }
 }
 
@@ -363,6 +336,10 @@ void ki_leds_set_enabled(bool on)
 bool ki_leds_get_enabled(void)
 {
     return false;
+}
+void ki_leds_set_guide(uint8_t mask)
+{
+    (void)mask;
 }
 void ki_leds_tick(uint32_t now_ms)
 {

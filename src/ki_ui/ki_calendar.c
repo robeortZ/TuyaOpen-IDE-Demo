@@ -7,12 +7,15 @@
 #include <string.h>
 
 #include "ki_ui.h"
+#include "ki_lang.h"
 #include "ki_theme.h"
 #include "tal_time_service.h"
 
 static lv_obj_t *s_scr;
 static lv_obj_t *s_title;
 static lv_obj_t *s_grid;
+static lv_obj_t *s_wd_lab[7];
+static lv_obj_t *s_hint;
 static lv_obj_t *s_cells[42];
 static int       s_year;
 static int       s_month; /* 1..12 */
@@ -43,7 +46,7 @@ static int weekday(int y, int m, int d)
 static void redraw(void)
 {
     char buf[32];
-    snprintf(buf, sizeof(buf), "%d 年 %d 月", s_year, s_month);
+    snprintf(buf, sizeof(buf), KI_TR("%d 年 %d 月", "%d-%02d"), s_year, s_month);
     lv_label_set_text(s_title, buf);
     lv_obj_set_style_text_color(s_title, ki_col(KI_C_TEXT), 0);
 
@@ -90,6 +93,17 @@ static void shift_month(int delta)
 
 static void on_enter(void)
 {
+    static const char *wd_zh[7] = {"日", "一", "二", "三", "四", "五", "六"};
+    static const char *wd_en[7] = {"S", "M", "T", "W", "T", "F", "S"};
+    const char **wd = ki_lang_is_en() ? wd_en : wd_zh;
+    for (int i = 0; i < 7; i++) {
+        if (s_wd_lab[i]) {
+            lv_label_set_text(s_wd_lab[i], wd[i]);
+        }
+    }
+    if (s_hint) {
+        lv_label_set_text(s_hint, KI_TR("旋钮 / K4 K6 换月 · K1 返回", "Knob / K4 K6 Month · K1 Back"));
+    }
     POSIX_TM_S tm = {0};
     tal_time_get_local_time_custom(0, &tm);
     s_year  = tm.tm_year + 1900;
@@ -141,6 +155,7 @@ static void build(void)
         lv_obj_set_style_text_color(h, ki_col(KI_C_DIM), 0);
         lv_label_set_text(h, wd[i]);
         lv_obj_set_pos(h, 18 + i * 42, KI_STATUS_H + 26);
+        s_wd_lab[i] = h;
     }
 
     s_grid = lv_obj_create(s_scr);
@@ -167,7 +182,7 @@ static void build(void)
         lv_obj_center(s_cells[i]);
     }
 
-    ki_ui_hint(s_scr, "旋钮 / K4 K6 换月 · K1 返回", 226);
+    s_hint = ki_ui_hint(s_scr, KI_TR("旋钮 / K4 K6 换月 · K1 返回", "Knob / K4 K6 Month · K1 Back"), 226);
 }
 
 static KI_VIEW_DESC_T s_desc = {
